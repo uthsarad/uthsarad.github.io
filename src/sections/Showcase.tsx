@@ -244,6 +244,18 @@ export function Showcase({
                             : 'Private repository'}
                         </span>
                       )}
+                      {project.homepage && (
+                        <a
+                          className="text-link"
+                          href={project.homepage}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={'Visit ' + project.title + ' website'}
+                        >
+                          Visit website{' '}
+                          <Icon name="globe" width="16" height="16" />
+                        </a>
+                      )}
                     </div>
                     <details className="project-details">
                       <summary>

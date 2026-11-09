@@ -6,9 +6,15 @@ import { sectionEntries, type SectionId } from '@/data/sections'
 export function Navigation({
   section,
   progressRef,
+  motionEnabled,
+  motionLocked,
+  onToggleMotion,
 }: {
   section: SectionId | undefined
   progressRef: RefObject<HTMLSpanElement>
+  motionEnabled: boolean
+  motionLocked: boolean
+  onToggleMotion: () => void
 }) {
   const [enhanced, setEnhanced] = useState(false)
   const [open, setOpen] = useState<'hover' | 'pinned' | null>(null)
@@ -149,7 +155,27 @@ export function Navigation({
             }}
           >{links()}</nav>
           <div className="drawer-footer">
-            <ResumeButton id="drawer-resume" />
+            <div className="drawer-actions">
+              <ResumeButton id="drawer-resume" />
+              <button
+                type="button"
+                className="motion-switch drawer-motion-toggle"
+                aria-pressed={motionEnabled}
+                aria-checked={motionEnabled}
+                disabled={motionLocked}
+                onClick={onToggleMotion}
+                title={
+                  motionLocked
+                    ? 'Your system prefers reduced motion'
+                    : 'Turn visual animations on or off'
+                }
+              >
+                <span className="switch-track" aria-hidden="true">
+                  <span />
+                </span>
+                <span>{motionEnabled ? 'Pause motion' : 'Enable motion'}</span>
+              </button>
+            </div>
             <p>Cybersecurity, data science + AI.<br />A little about what I build.</p>
           </div>
         </div>

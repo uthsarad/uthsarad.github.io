@@ -117,6 +117,9 @@ export default function App({
       <Navigation
         section={scene.section}
         progressRef={scene.progressRef}
+        motionEnabled={motionEnabled}
+        motionLocked={Boolean(reduceMotion)}
+        onToggleMotion={toggleMotion}
       />
       <main
         id="main"

@@ -115,9 +115,10 @@ async function heroShot(page, name) {
     const canvas = document.querySelector('.black-hole canvas')
     return document.querySelector('.black-hole')?.dataset.ready === 'true' && canvas && Number(getComputedStyle(canvas).opacity) >= 0.99
   }, null, { timeout: 45000 })
-  // Sample a composited canvas screenshot, as the retained renderer suite does.
+  // Sample a composited screenshot of the fixed .black-hole frame rather than the
+  // inner canvas whose parent .black-hole__visual continuously sways via requestAnimationFrame.
   // Reading the WebGL drawing buffer directly can see a cleared frame instead.
-  const buffer = await page.locator('.black-hole canvas').screenshot({ timeout: 15000, animations: 'allow' })
+  const buffer = await page.locator('.black-hole').screenshot({ timeout: 15000, animations: 'disabled' })
   const stats = await page.evaluate(async (data) => {
     const response = await fetch('data:image/png;base64,' + data)
     const bitmap = await createImageBitmap(await response.blob())
@@ -125,19 +126,20 @@ async function heroShot(page, name) {
     const context = surface.getContext('2d')
     context.drawImage(bitmap, 0, 0)
     const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data
-    let warm = 0, bright = 0, maxLuma = 0
+    let blueDominant = 0, warmDominant = 0, bright = 0, maxLuma = 0
     for (let index = 0; index < pixels.length; index += 4) {
       const r = pixels[index], g = pixels[index + 1], b = pixels[index + 2]
       const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
       maxLuma = Math.max(maxLuma, luma)
       if (luma > 20) bright++
-      if (r - b > 12 && r > 36 && r >= g - 8) warm++
+      if (b > r + 24 && b > 60) blueDominant++
+      if (r > b + 24 && r > 60) warmDominant++
     }
-    return { width: bitmap.width, height: bitmap.height, total: bitmap.width * bitmap.height, warm, bright, maxLuma }
+    return { width: bitmap.width, height: bitmap.height, total: bitmap.width * bitmap.height, blueDominant, warmDominant, bright, maxLuma }
   }, buffer.toString('base64'))
   activeResult.heroCanvas = stats
   assert.ok(stats.maxLuma > 24, `Hero canvas must not be all black: ${JSON.stringify(stats)}`)
-  assert.ok(stats.warm > 200 && stats.warm / stats.total > 0.001, `Hero canvas must show a warm disc: ${JSON.stringify(stats)}`)
+  assert.ok(stats.blueDominant >= 500 && stats.warmDominant === 0, `Hero canvas must show a blue-palette disc: ${JSON.stringify(stats)}`)
   await cleanLayout(page)
   await shot(page, `${name}-hero`)
   const path = join(output, `${name}-hero-viewport.png`)

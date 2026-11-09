@@ -20,6 +20,7 @@ export type Project = {
   status: string
   lifecycle: ProjectLifecycle
   url?: string
+  homepage?: string
   tags?: string[]
 }
 
@@ -35,6 +36,7 @@ export const projects: Project[] = [
     status: 'Active development',
     lifecycle: 'ongoing',
     url: 'https://github.com/uthsarad/NeOS',
+    homepage: 'https://neosweb.netlify.app/',
     tags: ['systems', 'os', 'linux'],
   },
   {

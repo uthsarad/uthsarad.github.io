@@ -38,6 +38,11 @@ test('Every public page has a deployable document, unique metadata, and valid bu
       socialUrl?.includes('content="' + canonical + '"'),
       'Social URL must identify this page',
     )
+    const socialImage = meta.find((tag) => tag.includes('property="og:image"'))
+    assert.ok(
+      socialImage?.includes('content="' + origin + '/og-card.png"'),
+      'Social preview image must be declared on every page',
+    )
     const description = meta.find((tag) => tag.includes('name="description"'))
     assert.ok(
       description?.includes(page.description),
@@ -60,6 +65,7 @@ test('Every public page has a deployable document, unique metadata, and valid bu
     )
     for (const asset of assets) await access(new URL('dist' + asset, root))
   }
+  await access(new URL('dist/og-card.png', root))
 })
 
 test('Sitemap includes all five pages and the static 404 remains available', async () => {
@@ -111,6 +117,12 @@ test('Every route ships complete readable HTML before JavaScript executes', asyn
       'HTML must stay visible without waiting for an entrance animation',
     )
     assert.ok(gzipSync(html).length < 12000, href + ' HTML exceeded 12 kB gzip')
+    if (href === '/' || href === '/projects/') {
+      assert.ok(
+        main?.includes('href="https://neosweb.netlify.app/"'),
+        href + ' must include the live NeOS website link',
+      )
+    }
   }
 })
 
