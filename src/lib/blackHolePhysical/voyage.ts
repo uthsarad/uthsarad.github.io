@@ -22,12 +22,12 @@ type Pose = {
 const keys: (keyof Pose)[] = ['x', 'y', 'scale', 'roll', 'yaw', 'pitch', 'incl', 'dist']
 
 const waypoints: Record<string, Pose> = {
-  hero: { x: 0, y: 0, scale: 1, roll: 0, yaw: 0, pitch: 0, incl: 0.12, dist: 32.9 },
+  hero: { x: 0, y: 0, scale: 1.05, roll: 0, yaw: 0, pitch: 0, incl: 0.12, dist: 32.9 },
   interests: { x: -12, y: -8, scale: 0.92, roll: -9, yaw: 0.1, pitch: -0.04, incl: 0.5, dist: 29 },
   projects: { x: -38, y: 10, scale: 0.86, roll: 11, yaw: -0.12, pitch: 0.05, incl: 0.03, dist: 36 },
   coursework: { x: -6, y: -10, scale: 0.96, roll: -6, yaw: 0.08, pitch: -0.06, incl: 0.62, dist: 26 },
   about: { x: -32, y: 8, scale: 0.9, roll: 13, yaw: -0.1, pitch: 0.06, incl: -0.28, dist: 34 },
-  contact: { x: -14, y: -4, scale: 1.04, roll: -4, yaw: 0.04, pitch: 0, incl: 0.3, dist: 24 },
+  contact: { x: -14, y: -4, scale: 1.18, roll: -4, yaw: 0.04, pitch: 0, incl: 0.3, dist: 24 },
 }
 
 /** Smooth curve through the stops, so the path turns instead of stopping at each one. */
@@ -95,18 +95,21 @@ export function startVoyage(root: HTMLElement, getCamera: () => Camera | null) {
     const sway = narrow() ? 0.5 : 1
     const x = (current.x + 1.4 * Math.sin(s * 0.21)) * (narrow() ? 0.35 : 1)
     const y = current.y + 1.1 * Math.cos(s * 0.17)
-    const roll = current.roll * sway + 1.6 * Math.sin(s * 0.13)
+    // A slow, wide banking of the whole view, so the hole visibly turns while idle.
+    const roll = current.roll * sway + 7 * Math.sin(s * 0.11) + 2 * Math.sin(s * 0.29 + 1)
     root.style.setProperty('--drift-x', `${x.toFixed(2)}vw`)
     root.style.setProperty('--drift-y', `${y.toFixed(2)}vh`)
-    root.style.setProperty('--drift-scale', current.scale.toFixed(3))
+    // Gentle breathing so the hole also scales in and out as it turns.
+    const breathe = 1 + 0.05 * Math.sin(s * 0.15)
+    root.style.setProperty('--drift-scale', (current.scale * breathe).toFixed(3))
     root.style.setProperty('--drift-rot', `${roll.toFixed(2)}deg`)
 
     const camera = getCamera()
     if (camera && now - lastCamera > 33) {
       lastCamera = now
       // The model's yaw runs 0..2pi, so negative angles wrap round.
-      camera.cameraYaw.setValue((current.yaw + 0.03 * Math.sin(s * 0.23) + 2 * Math.PI) % (2 * Math.PI))
-      camera.cameraPitch.setValue(current.pitch + 0.02 * Math.sin(s * 0.31 + 1))
+      camera.cameraYaw.setValue((current.yaw + 0.14 * Math.sin(s * 0.09) + 0.03 * Math.sin(s * 0.23) + 2 * Math.PI) % (2 * Math.PI))
+      camera.cameraPitch.setValue(current.pitch + 0.05 * Math.sin(s * 0.07 + 1))
       camera.orbitInclination.setValue(Math.max(-0.7, Math.min(0.9, current.incl + 0.05 * Math.sin(s * 0.17))))
       camera.startRadius.setValue(Math.max(14, Math.min(48, current.dist + 0.8 * Math.sin(s * 0.11))))
     }

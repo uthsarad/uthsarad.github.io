@@ -1,11 +1,12 @@
 .black-hole {
-  --hole-x: 70vw;
-  --hole-y: 48vh;
+  --hole-x: 58vw;
+  --hole-y: 50vh;
   --hole-drift-start: 140px;
   position: fixed;
   left: var(--hole-x);
   top: var(--hole-y);
-  width: min(1060px, 92vw);
+  /* Large enough that the lensed disc and glow fill the whole screen. */
+  width: max(200vw, 300vh);
   aspect-ratio: 1.6;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -81,10 +82,10 @@
 
 @media (max-width: 700px) {
   .black-hole {
-    --hole-x: 70vw;
-    --hole-y: 48vh;
+    --hole-x: 62vw;
+    --hole-y: 46vh;
     --hole-drift-start: 50px;
-    width: 130vw;
+    width: max(230vw, 240vh);
   }
 }
 

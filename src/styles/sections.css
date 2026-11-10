@@ -75,6 +75,13 @@ html:has(.navigation-drawer[open]) { overflow: hidden; }
 .page-home .hero-layout { min-height: min(850px, 100svh); padding-block: 76px; grid-template-columns: 1.3fr 0.7fr; gap: 58px; }
 .hero-copy > .eyebrow.section-index { letter-spacing: 0.06em; color: var(--blue); margin-bottom: 28px; }
 .hero-copy > .eyebrow:not(.section-index) { margin-bottom: 22px; }
+/* The hole now spans the viewport, so the headline needs its own feathered backing. */
+.hero-copy { position: relative; isolation: isolate; }
+.hero-copy::before {
+  content: ''; position: absolute; inset: -56px -140px -56px -96px; z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse farthest-side at 42% 50%, #070809f2 0%, #070809e0 55%, #070809a0 80%, transparent 100%);
+}
 .hero-aside { padding-top: 80px; position: relative; isolation: isolate; }
 /* Feathered protection keeps the brightest disk behind the copy readable. */
 .hero-aside::before {
