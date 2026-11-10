@@ -94,8 +94,9 @@ export function BlackHole({ page, scene, enabled }: {
           dprCap: 1,
           maxDimension: window.innerWidth < 700 ? 560 : 960,
           maxFps: window.innerWidth < 700 ? 20 : 30,
-          // Fast enough that the disc visibly spins, slow enough to stay calm.
-          timeScale: 1.2,
+          // At 1e7 solar masses a timeScale of 1 turns the disc only ~0.0005 rad/s (frozen).
+          // 300 gives differential rotation: ~0.5 rad/s inner edge, ~0.06 rad/s outer.
+          timeScale: 300,
         })
         renderer = candidate
         resize()
