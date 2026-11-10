@@ -1,4 +1,5 @@
 import { sectionEntries } from '@/data/sections'
+import { IDLE_MOTION_RATE } from './motion'
 
 /**
  * One stop on the voyage. The first three values slide the view across the page (vw, vh, scale),
@@ -91,7 +92,7 @@ export function startVoyage(root: HTMLElement, getCamera: () => Camera | null) {
     const ease = 1 - Math.exp(-dt * 3.2)
     for (const key of keys) current[key] += (goal[key] - current[key]) * ease
 
-    const s = now / 1000
+    const s = now / 1000 * IDLE_MOTION_RATE
     const sway = narrow() ? 0.5 : 1
     const x = (current.x + 1.4 * Math.sin(s * 0.21)) * (narrow() ? 0.35 : 1)
     const y = current.y + 1.1 * Math.cos(s * 0.17)

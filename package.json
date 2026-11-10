@@ -10,7 +10,8 @@
     "check:pages": "node --test scripts/check-pages.test.mjs",
     "check:content": "node --test scripts/content-contract.test.mjs scripts/request-settlement.test.mjs",
     "check:startup": "node --test scripts/decorative-startup.test.mjs",
-    "check:cancellation": "node --test scripts/renderer-cancellation.test.mjs"
+    "check:cancellation": "node --test scripts/renderer-cancellation.test.mjs",
+    "check:motion": "node --test scripts/black-hole-motion.test.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",

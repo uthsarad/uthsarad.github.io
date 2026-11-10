@@ -4,6 +4,7 @@ import type { SceneId } from '@/lib/scene'
 import type { createPhysicalBlackHoleRenderer } from '@/lib/blackHolePhysical/webgl'
 import type { Camera } from '@/lib/blackHolePhysical/voyage'
 import { scheduleDecorativeStartup } from '@/lib/decorative-startup'
+import { DISC_TIME_SCALE } from '@/lib/blackHolePhysical/motion'
 import '@/styles/black-hole.css'
 
 type Renderer = ReturnType<typeof createPhysicalBlackHoleRenderer>
@@ -94,10 +95,8 @@ export function BlackHole({ page, scene, enabled }: {
           dprCap: 1,
           maxDimension: window.innerWidth < 700 ? 760 : 1280,
           maxFps: window.innerWidth < 700 ? 20 : 30,
-          // At 1e7 solar masses a timeScale of 1 turns the disc only ~0.0005 rad/s (frozen).
-          // 14 is a very slow, calm differential rotation: ~0.02 rad/s inner edge
-          // (one turn per ~5 min), far slower further out.
-          timeScale: 14,
+          // Measured against updateOrbit and the actual generated particle rings.
+          timeScale: DISC_TIME_SCALE,
         })
         renderer = candidate
         resize()

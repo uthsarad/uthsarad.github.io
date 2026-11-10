@@ -72,6 +72,9 @@ jobs:
       - name: Verify renderer cancellation contracts
         run: npm run check:cancellation
 
+      - name: Verify black hole motion rate
+        run: npm run check:motion
+
       - name: Upload GitHub Pages artifact
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
