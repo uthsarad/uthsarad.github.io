@@ -6,7 +6,7 @@
   left: var(--hole-x);
   top: var(--hole-y);
   /* Large enough that the lensed disc and glow fill the whole screen. */
-  width: max(200vw, 300vh);
+  width: max(125vw, 200vh);
   aspect-ratio: 1.6;
   transform: translate(-50%, -50%);
   pointer-events: none;
@@ -85,7 +85,7 @@
     --hole-x: 62vw;
     --hole-y: 46vh;
     --hole-drift-start: 50px;
-    width: max(230vw, 240vh);
+    width: max(165vw, 150vh);
   }
 }
 

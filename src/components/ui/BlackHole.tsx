@@ -92,12 +92,12 @@ export function BlackHole({ page, scene, enabled }: {
           model,
           exposure: model.exposure.getValue(),
           dprCap: 1,
-          maxDimension: window.innerWidth < 700 ? 560 : 960,
+          maxDimension: window.innerWidth < 700 ? 760 : 1280,
           maxFps: window.innerWidth < 700 ? 20 : 30,
           // At 1e7 solar masses a timeScale of 1 turns the disc only ~0.0005 rad/s (frozen).
-          // 70 gives a slow, majestic differential rotation: ~0.12 rad/s inner edge
-          // (one turn per ~55s), ~0.014 rad/s outer.
-          timeScale: 70,
+          // 14 is a very slow, calm differential rotation: ~0.02 rad/s inner edge
+          // (one turn per ~5 min), far slower further out.
+          timeScale: 14,
         })
         renderer = candidate
         resize()

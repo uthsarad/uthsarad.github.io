@@ -156,7 +156,10 @@ html:has(.navigation-drawer[open]) { overflow: hidden; }
   .page { padding-top: 36px; }
   .page-home .hero-layout { min-height: auto; padding-block: 54px 58px; grid-template-columns: 1fr; gap: 30px; }
   .hero-aside { padding-top: 0; }
-  .hero-aside::before { inset: -16px -12px; }
+  .hero-aside::before {
+    inset: -28px -24px;
+    background: radial-gradient(ellipse farthest-side at 40% 50%, #070809f2 0%, #070809e0 62%, var(--scene-scrim) 84%, transparent 100%);
+  }
   .hero-copy { position: relative; isolation: isolate; }
   .hero-copy::before {
     content: ''; position: absolute; inset: -28px -20px; z-index: -1;
