@@ -43,3 +43,22 @@ Two earlier readiness attempts timed out, one after 60 seconds and another after
 The phone-sized checks ran on the desktop GPU, not a physical phone. High-DPI backing resolution was not raised in this change. The user's already-open Edge tab and subjective preferred motion remain outside this verification.
 
 Local raw JSON and screenshots are retained under the system temporary directory in `portfolio-render-check-2026-11-12`, `portfolio-render-check-2026-11-12-after`, and `portfolio-render-check-2026-11-12-controls`. The final directory also contains `startup-rechecks.json` and `startup-rechecks-unmodified.json`. Temporary evidence is not a deployed site asset.
+
+## Original request and final acceptance recheck
+
+The explicit unresolved visual request was "its still spinning a bit too fast", following an earlier complaint about scaling and pixelation. The user then asked to check again and said "continue". I interpreted that continuation as permission to verify the existing slower version and correct measured frame-pacing problems while preserving its rotation rate, size, and resolution. The user did not explicitly request a new frame limiter or specify a preferred revolution period. Smoother pacing was an inferred refinement, not a replacement for the requested slower rotation.
+
+Reviewing commit `1935db7` against that intent confirms that its runtime changes affect only render scheduling. It does not increase the disc or camera speed, alter layout or resolution, or publish the site. The earlier scaling and sharpness work was preserved, not independently established as satisfactory by this cadence change. In particular, a phone-sized desktop-GPU test cannot settle perceived sharpness on the user's phone.
+
+A fresh final-source acceptance run at 07:12-07:13 UTC used installed Chrome and compared actual rendered pixels with an isolated browser response restoring only the rejected disc scale of 14. Server files were not changed. Both variants used the current frame limiter, camera, sizing, and canvas resolution. Twelve successive rendered-frame differences were collected per variant and viewport.
+
+| Observed output | Desktop previous speed | Desktop current | Phone-sized previous speed | Phone-sized current |
+|---|---:|---:|---:|---:|
+| Mean sampled RGB-channel change per frame | 9.5862 | 0.0822 | 11.2180 | 0.1281 |
+| Mean shader-time advance per frame | 24.1730 | 0.003453 | 36.2527 | 0.005178 |
+| Minimum sampled visible pixels | 29,792 | 29,355 | 10,593 | 11,038 |
+| Canvas backing size | 1280 x 800 | 1280 x 800 | 760 x 474 | 760 x 474 |
+
+This directly observes substantially less frame-to-frame change in the rendered disc, with nonzero motion and thousands of visible pixels, rather than inferring success from a smaller constant or an empty canvas. It is not a perceptual-quality score or a measurement of display scanout. The separate ten-second hardware measurements above establish improved cadence at the same elapsed-time rotation rate.
+
+Actual pause/resume and reduced-motion checks passed again on both viewports. Final screenshots show the scene, heading, body, and controls still present. The phone-sized screenshot retains a soft enlarged disc and a low-contrast resume-unavailable caption over a bright region, so this review does not claim all sharpness or contrast concerns are resolved. Raw final comparison JSON and screenshots are in `portfolio-motion-acceptance-final-2026-11-12` under the system temporary directory. The user's subjective preferred speed and the intermittent startup failure remain unconfirmed.
