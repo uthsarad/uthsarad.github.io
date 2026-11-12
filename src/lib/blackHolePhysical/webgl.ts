@@ -34,6 +34,7 @@
 
 import type { BlackHolePhysicalModel } from './model';
 import { buildDiscParticleConstants } from './discParticleGlsl';
+import { createFrameGate } from './motion';
 
 import coreGlsl from '@/shaders/blackHolePhysicalCore.glsl?raw';
 import fragmentTailGlsl from '@/shaders/blackHolePhysicalFragment.glsl?raw';
@@ -272,7 +273,7 @@ export function createPhysicalBlackHoleRenderer(
 
 	let disposed = false;
 	const abort = new AbortController();
-	let lastFrame = 0;
+	const shouldRenderFrame = createFrameGate(maxFps);
 	function assertActive() {
 		if (disposed || gl!.isContextLost()) throw new DOMException('Renderer disposed', 'AbortError');
 	}
@@ -671,8 +672,7 @@ const float MAX_FOOTPRINT_LOD = ${MAX_STAR_TEXTURE_LOD}.0;
 	}
 
 	function loop(ts: number) {
-		if (ts - lastFrame >= 1000 / maxFps) {
-			lastFrame = ts;
+		if (shouldRenderFrame(ts)) {
 			frame(ts);
 		}
 		if (!disposed && wantRun && resourcesLoaded) {

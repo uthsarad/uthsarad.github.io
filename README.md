@@ -42,6 +42,7 @@ npm run check:pages
 npm run check:content
 npm run check:startup
 npm run check:cancellation
+npm run check:motion
 npm run preview
 ```
 
@@ -58,6 +59,12 @@ The `pause-during-noise-load` startup case deliberately holds only the initial r
 `node scripts/check-public-network.mjs --url http://127.0.0.1:4173` records normal requests with context, request-start, failure and teardown phases. It first matches browser document bytes to this repository's `dist/`, exercises actual desktop/mobile/reduced-motion/no-JS controls, and distinguishes settled workflows from an early-close boundary observation. Only the exact no-JS document module preloads and correlated early-close aborts are classified separately, with all raw failures retained. For settled cases it additionally requires the tracked request ledger to be empty and quiet for an observed 500ms, with a 15-second deadline. New starts/completions/failures reset the quiet interval, and no pending request is removed by this wait. This is bounded observation, not proof that no future request can arrive. The early-close case deliberately skips settlement. Its earlier observed results and hashes are in `ACCEPTANCE.json` under `networkPhaseFollowthrough`; current whole-result reruns are recorded separately. Earlier untimed failures are not retrospectively attributed by a newer run.
 
 The runner also clicks the actual footer pause switch and performs three Home plus three About reloads, requiring motion off, renderer readiness false, switch unchecked, and zero renderer payload starts through settlement/context closure. Saved pause is restored synchronously in the existing post-hydration effect instead of a deferred transition, retaining prerender/hydration parity. The 8 October complete final-source rerun passed six settled network workflows plus the separate unfinished early-close boundary, six section workflows, and the full actual public path with **38 PASS / 3 owner-content blocked observations**. Native motion resume still works. See the dated acceptance record for concrete before/after evidence and preserved failures. No owner PDF/status was invented and no publication was performed.
+
+## Black hole motion checks
+
+`src/lib/blackHolePhysical/motion.ts` separates disc speed (`DISC_TIME_SCALE = 0.002`) from idle camera speed (`IDLE_MOTION_RATE = 0.25`). The model's default mass is about 2,014 solar masses, not its maximum setting of ten million. Measure `updateOrbit` with the actual model before changing its time scale. `npm run check:motion` checks the generated particle rings, frame-rate independence, and the frame limiter at 60/120/144 Hz. The limiter retains fractional deadlines rather than discarding the remainder on every render.
+
+The November 12 hardware-backed Chrome check improved renderer updates from about 22 to 30 per second on desktop and 17 to 20 in a phone-sized DPR-3 viewport, without changing disc speed, canvas resolution, or scene size. See `MOTION-VERIFICATION-2026-11-12.md` for measurements, methodology, and the unresolved intermittent startup observation. These local checks do not publish the site or establish performance on a physical phone.
 
 ## Resume download
 

@@ -21,7 +21,7 @@ function loadSource(path) {
 
 const { BlackHolePhysicalModel } = loadSource('../src/lib/blackHolePhysical/model.ts')
 const { buildDiscParticleConstants } = loadSource('../src/lib/blackHolePhysical/discParticleGlsl.ts')
-const { DISC_TIME_SCALE, IDLE_MOTION_RATE } = loadSource('../src/lib/blackHolePhysical/motion.ts')
+const { DISC_TIME_SCALE, IDLE_MOTION_RATE, createFrameGate } = loadSource('../src/lib/blackHolePhysical/motion.ts')
 const rings = [...buildDiscParticleConstants().matchAll(/vec4\(([\d.e+-]+),\s*([\d.e+-]+),/g)]
   .map((match) => (Number(match[1]) + Number(match[2])) / 2)
 assert.ok(rings.length > 0, 'Read the actual shader ring parameters')
@@ -71,4 +71,36 @@ test('Renderer and voyage consume the tested slow-motion settings', () => {
   const voyage = readFileSync(new URL('../src/lib/blackHolePhysical/voyage.ts', import.meta.url), 'utf8')
   assert.match(voyage, /const s = now \/ 1000 \* IDLE_MOTION_RATE/)
   assert.ok(IDLE_MOTION_RATE > 0 && IDLE_MOTION_RATE <= 0.25)
+  const renderer = readFileSync(new URL('../src/lib/blackHolePhysical/webgl.ts', import.meta.url), 'utf8')
+  assert.match(renderer, /createFrameGate\(maxFps\)/)
+  assert.match(renderer, /if \(shouldRenderFrame\(ts\)\)/)
+})
+
+for (const refreshRate of [60, 120, 144]) {
+  for (const maxFps of [20, 30]) {
+    test(`${maxFps} FPS remains stable on a ${refreshRate} Hz display with timestamp rounding`, () => {
+      const shouldRender = createFrameGate(maxFps)
+      let rendered = 0
+      for (let frame = 1; frame <= refreshRate * 10; frame++) {
+        const timestamp = Math.round(frame * 1000 / refreshRate * 10) / 10 + (frame % 3 - 1) * 0.1
+        if (shouldRender(timestamp)) rendered++
+      }
+      assert.ok(rendered >= maxFps * 10 - 1, `Lost render slots: ${rendered}`)
+      assert.ok(rendered <= maxFps * 10 + 1, `Exceeded frame budget: ${rendered}`)
+    })
+  }
+}
+
+test('A long pause skips missed frame slots without a catch-up burst', () => {
+  const shouldRender = createFrameGate(30)
+  assert.equal(shouldRender(0), true)
+  assert.equal(shouldRender(300000), true)
+  for (const timestamp of [300000, 300001, 300016]) assert.equal(shouldRender(timestamp), false)
+  assert.equal(shouldRender(300033.3), true)
+})
+
+test('Invalid frame limits fail explicitly', () => {
+  for (const value of [0, -1, NaN, Infinity]) {
+    assert.throws(() => createFrameGate(value), /maxFps must be positive and finite/)
+  }
 })
