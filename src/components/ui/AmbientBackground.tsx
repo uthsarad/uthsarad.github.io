@@ -2,8 +2,8 @@ import { lazy, Suspense } from 'react'
 import type { SceneId } from '@/lib/scene'
 import type { PageId } from '@/lib/pages'
 const Aurora = lazy(() => import('./reactbits/Aurora'))
-const NeonGlobe = lazy(() =>
-  import('./NeonGlobe').then((module) => ({ default: module.NeonGlobe })),
+const BlackHole = lazy(() =>
+  import('./BlackHole').then((module) => ({ default: module.BlackHole })),
 )
 
 export function AmbientBackground({
@@ -25,7 +25,7 @@ export function AmbientBackground({
       </div>
       <div className="ambient-grid" />
       <Suspense fallback={null}>
-        <NeonGlobe page={page} scene={scene} enabled={motionEnabled} />
+        <BlackHole page={page} scene={scene} enabled={motionEnabled} />
       </Suspense>
     </div>
   )

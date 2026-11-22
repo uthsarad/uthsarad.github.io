@@ -16,8 +16,6 @@ The following files are adapted from [React Bits](https://github.com/DavidHDev/r
 
 These adaptations and their corresponding CSS are used as part of this portfolio website. The upstream **MIT + Commons Clause License Condition v1.0** is included in [public/licenses/react-bits.txt](public/licenses/react-bits.txt), which is also distributed in the production site.
 
-The SecurityLock SVG illustration and project artwork are authored for this site. Particle positions and globe connections are illustrative; they do not depict real measurements or product screenshots. Other npm dependencies retain their respective package licenses.
+The SecurityLock SVG illustration and project artwork are authored for this site. Particle positions are illustrative; they do not depict real measurements or product screenshots. Other npm dependencies retain their respective package licenses.
 
-## COBE
-
-[COBE](https://github.com/shuding/cobe), copyright (c) 2021 Shu Ding, is used under its [MIT license](https://github.com/shuding/cobe/blob/main/LICENSE). `NeonGlobe.tsx` imports version **2.0.1** from jsDelivr. The package is not vendored. Topic/scroll transitions, blue styling, the local SVG fallback, and the illustrative connection layout are local additions. The connection endpoints do not assert clients, employment, or measured network activity.
+The black hole in `BlackHole.tsx` is authored for this site. It integrates the standard Schwarzschild null-geodesic equation and shades the disk with a pseudo-Newtonian orbital speed and relativistic Doppler beaming, and uses no third-party code or runtime.

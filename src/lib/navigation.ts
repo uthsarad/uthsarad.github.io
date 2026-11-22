@@ -3,7 +3,7 @@ import { getPage } from './pages'
 import { loadPage } from './page-content'
 
 // Real hrefs and generated HTML remain the fallback. Only ordinary local page
-// clicks are enhanced, keeping the globe, CSS, and React runtime alive.
+// clicks are enhanced, keeping the black hole, CSS, and React runtime alive.
 export function usePageNavigation(initialPath: string) {
   const [location, setLocation] = useState(() => ({
     page: getPage(initialPath),
