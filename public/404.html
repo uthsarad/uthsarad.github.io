@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#060d1c" />
+    <meta name="theme-color" content="#070809" />
     <meta name="robots" content="noindex" />
     <title>Page not found | Uthsara Dahanaike</title>
     <link
@@ -13,6 +13,9 @@
       type="image/svg+xml"
     />
     <style>
+      :root {
+        color-scheme: dark;
+      }
       * {
         box-sizing: border-box;
       }
@@ -22,49 +25,55 @@
         padding: 32px 20px;
         display: grid;
         place-items: center;
-        color: #e1ecff;
-        background: radial-gradient(ellipse at 50% 30%, #153266, #060d1c 70%);
-        font-family: system-ui, sans-serif;
+        color: #f5f7fb;
+        background: radial-gradient(
+          ellipse at 50% 25%,
+          rgba(76, 141, 255, 0.14),
+          #070809 68%
+        );
+        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
       }
       main {
         width: min(100%, 520px);
-        padding: clamp(24px, 6vw, 64px);
-        border: 1px solid #365585;
+        padding: clamp(24px, 6vw, 56px);
+        border: 1px solid #34373d;
         border-radius: 12px;
-        background: #0a1529;
+        background: #111214;
       }
       .code {
-        color: #9dc5ff;
-        font-size: clamp(64px, 18vw, 112px);
-        font-weight: 750;
-        letter-spacing: -0.07em;
+        color: #4c8dff;
+        font-size: clamp(64px, 18vw, 108px);
+        font-weight: 800;
+        letter-spacing: -0.06em;
         line-height: 1;
       }
       h1 {
-        font-size: 25px;
-        letter-spacing: -0.04em;
-        margin: 25px 0 12px;
+        font-size: 24px;
+        letter-spacing: -0.03em;
+        margin: 22px 0 12px;
       }
       p {
-        color: #a5b6d0;
+        color: #b7bbc3;
         line-height: 1.7;
+        margin: 0;
       }
       a {
         display: inline-block;
-        margin-top: 18px;
-        padding: 14px 20px;
-        border-radius: 6px;
-        background: #a6c8ff;
-        color: #08142a;
+        margin-top: 22px;
+        padding: 13px 20px;
+        border-radius: 8px;
+        background: #4c8dff;
+        color: #070809;
         text-decoration: none;
         font-weight: 600;
       }
       a:hover {
-        background: #d6e6ff;
+        background: #8bb5ff;
       }
       a:focus-visible {
-        outline: 3px solid #fff;
-        outline-offset: 5px;
+        outline: 2px solid #4c8dff;
+        outline-offset: 4px;
       }
     </style>
   </head>

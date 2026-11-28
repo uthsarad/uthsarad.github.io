@@ -11,9 +11,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'vite.config.ts'
-      - 'tailwind.config.ts'
       - 'tsconfig.json'
-      - 'postcss.config.js'
       - '.github/workflows/deploy.yml'
   pull_request:
     paths:
@@ -24,9 +22,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'vite.config.ts'
-      - 'tailwind.config.ts'
       - 'tsconfig.json'
-      - 'postcss.config.js'
       - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
