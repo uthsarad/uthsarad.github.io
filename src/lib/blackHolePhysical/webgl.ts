@@ -127,6 +127,9 @@ function probeHdrRenderTarget(gl: WebGL2RenderingContext): HdrTexSpec {
 	};
 }
 
+const IS_LITTLE_ENDIAN =
+	new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
 function loadFloatDat(url: string, signal: AbortSignal): Promise<Float32Array> {
 	return fetch(url, { signal })
 		.then((r) => {
@@ -134,10 +137,27 @@ function loadFloatDat(url: string, signal: AbortSignal): Promise<Float32Array> {
 			return r.arrayBuffer();
 		})
 		.then((buf) => {
+			if (IS_LITTLE_ENDIAN) return new Float32Array(buf);
 			const dv = new DataView(buf);
 			const n = dv.byteLength / 4;
 			const out = new Float32Array(n);
 			for (let i = 0; i < n; i += 1) out[i] = dv.getFloat32(i * 4, true);
+			return out;
+		});
+}
+
+function loadHalfFloatDat(url: string, signal: AbortSignal): Promise<Uint16Array> {
+	return fetch(url, { signal })
+		.then((r) => {
+			if (!r.ok) throw new Error(`Failed to load ${url}`);
+			return r.arrayBuffer();
+		})
+		.then((buf) => {
+			if (IS_LITTLE_ENDIAN) return new Uint16Array(buf);
+			const dv = new DataView(buf);
+			const n = dv.byteLength / 2;
+			const out = new Uint16Array(n);
+			for (let i = 0; i < n; i += 1) out[i] = dv.getUint16(i * 2, true);
 			return out;
 		});
 }
@@ -361,10 +381,10 @@ export function createPhysicalBlackHoleRenderer(
 		assertActive();
 		const base = assetBase.endsWith('/') ? assetBase : `${assetBase}/`;
 		const [defData, invData, bbData, dopData] = await Promise.all([
-			loadFloatDat(`${base}deflection.dat`, abort.signal),
+			loadHalfFloatDat(`${base}deflection.dat`, abort.signal),
 			loadFloatDat(`${base}inverse_radius.dat`, abort.signal),
 			loadFloatDat(`${base}black_body.dat`, abort.signal),
-			loadFloatDat(`${base}doppler.dat`, abort.signal),
+			loadHalfFloatDat(`${base}doppler.dat`, abort.signal),
 		]);
 
 		assertActive();
@@ -377,11 +397,11 @@ export function createPhysicalBlackHoleRenderer(
 
 		textures.rayDeflection = gl.createTexture()!;
 		gl.bindTexture(gl.TEXTURE_2D, textures.rayDeflection);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, floatFilter);
-		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, floatFilter);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, dw, dh, 0, gl.RG, gl.FLOAT, defTexels);
+		gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, dw, dh, 0, gl.RG, gl.HALF_FLOAT, defTexels);
 
 		textures.rayInverseRadius = gl.createTexture()!;
 		gl.bindTexture(gl.TEXTURE_2D, textures.rayInverseRadius);
@@ -404,9 +424,9 @@ export function createPhysicalBlackHoleRenderer(
 		gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 		gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
-		gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, floatFilter);
-		gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, floatFilter);
-		gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB32F, 64, 32, 64, 0, gl.RGB, gl.FLOAT, dopData);
+		gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+		gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+		gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB16F, 64, 32, 64, 0, gl.RGB, gl.HALF_FLOAT, dopData);
 
 		const noiseResponse = await fetch(`${base}noise_texture.png`, { signal: abort.signal });
 		if (!noiseResponse.ok) throw new Error('Failed to load noise texture');

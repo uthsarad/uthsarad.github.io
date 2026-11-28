@@ -21,6 +21,7 @@ export function BlackHole({ page, scene, enabled }: {
   const cameraRef = useRef<Camera | null>(null)
   const [ready, setReady] = useState(false)
   const [reducedMotion, setReducedMotion] = useState(true)
+  const [saveData, setSaveData] = useState(false)
 
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -30,10 +31,27 @@ export function BlackHole({ page, scene, enabled }: {
     return () => query.removeEventListener('change', update)
   }, [])
 
+  useEffect(() => {
+    const connection = (
+      navigator as Navigator & {
+        connection?: {
+          saveData?: boolean
+          addEventListener?: (type: string, listener: () => void) => void
+          removeEventListener?: (type: string, listener: () => void) => void
+        }
+      }
+    ).connection
+    if (!connection) return
+    const update = () => setSaveData(connection.saveData === true)
+    update()
+    connection.addEventListener?.('change', update)
+    return () => connection.removeEventListener?.('change', update)
+  }, [])
+
   // Decorative voyage code loads after motion restoration and the first content paint.
   useEffect(() => {
     const root = rootRef.current
-    if (!root || !enabled || reducedMotion) return
+    if (!root || !enabled || reducedMotion || saveData) return
     let disposed = false
     let stop: (() => void) | undefined
     const cancelStartup = scheduleDecorativeStartup(() => {
@@ -48,13 +66,13 @@ export function BlackHole({ page, scene, enabled }: {
       cancelStartup()
       stop?.()
     }
-  }, [enabled, reducedMotion])
+  }, [enabled, reducedMotion, saveData])
 
   useEffect(() => {
     const canvas = canvasRef.current
     const root = rootRef.current
     setReady(false)
-    if (!canvas || !root || !enabled || reducedMotion) return
+    if (!canvas || !root || !enabled || reducedMotion || saveData) return
 
     let disposed = false
     let generation = 0
@@ -162,11 +180,11 @@ export function BlackHole({ page, scene, enabled }: {
       renderer = null
       cameraRef.current = null
     }
-  }, [enabled, reducedMotion])
+  }, [enabled, reducedMotion, saveData])
 
   return (
     <div ref={rootRef} className="black-hole" data-page={page} data-scene={scene}
-      data-ready={ready} data-motion={enabled && !reducedMotion} aria-hidden="true">
+      data-ready={ready} data-motion={enabled && !reducedMotion && !saveData} aria-hidden="true">
       <div className="black-hole__visual">
         <img className="black-hole__fallback" src={`${assetBase}preview-blue.jpg`} alt="" decoding="async" />
         <canvas ref={canvasRef} className="black-hole__canvas" />
