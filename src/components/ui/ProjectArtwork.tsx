@@ -257,6 +257,15 @@ export function ProjectArtwork({ id }: { id: ProjectId }) {
               small changes. traceable history.
             </span>
           </>
+        ) : id === 'streampush' ? (
+          <>
+            <span className="code-line">
+              media <b>→</b> tailscale <b>→</b> box
+            </span>
+            <span className="code-subline">
+              kodi · vlc · plex · jellyfin
+            </span>
+          </>
         ) : null}
       </div>
       <span className="art-caption">
@@ -264,6 +273,8 @@ export function ProjectArtwork({ id }: { id: ProjectId }) {
           ? 'AUDIO / LOCAL FIRST'
           : id === 'hsfix'
             ? 'PYTHON / DEVELOPER TOOLS'
+            : id === 'streampush'
+              ? 'PYTHON / REMOTE MEDIA'
             : 'COURSEWORK / EXPLORATION'}
       </span>
     </div>

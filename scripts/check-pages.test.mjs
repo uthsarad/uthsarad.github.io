@@ -86,9 +86,15 @@ test('Sitemap includes all five pages and the static 404 remains available', asy
 
 test('Every route ships complete readable HTML before JavaScript executes', async () => {
   const expected = {
-    '/': { text: 'Computer Science student in Colombo', articles: 8 },
-    '/projects/': { text: 'FerrumCalc', articles: 5 },
-    '/coursework/': { text: 'Osteoporosis Detection', articles: 3 },
+    '/': {
+      text: 'Computer Science student in Colombo',
+      articles: content.projects.length + content.coursework.length,
+    },
+    '/projects/': { text: 'FerrumCalc', articles: content.projects.length },
+    '/coursework/': {
+      text: 'Osteoporosis Detection',
+      articles: content.coursework.length,
+    },
     '/about/': { text: 'Edith Cowan University', articles: 0 },
     '/contact/': { text: 'mailto:uthsarad@gmail.com', articles: 0 },
   }

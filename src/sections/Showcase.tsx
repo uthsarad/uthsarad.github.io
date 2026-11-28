@@ -71,7 +71,14 @@ export function Showcase({
   const titleId = `${collection}-title`
   const gridId = `${collection}-grid`
   const filter = filters.find((item) => item.id === selected) ?? filters[0]
-  const lifecycleFilter = lifecycleFilters.find((item) => item.id === selectedLifecycle)!
+  const availableLifecycles = lifecycleFilters.filter(
+    (item) =>
+      item.id !== 'unknown' ||
+      allProjects.some((project) => project.lifecycle === 'unknown'),
+  )
+  const lifecycleFilter =
+    availableLifecycles.find((item) => item.id === selectedLifecycle) ??
+    availableLifecycles[0]
   const visible = allProjects.filter((project) =>
     filter.matches(project) &&
     (selectedLifecycle === 'all' || project.lifecycle === selectedLifecycle),
@@ -148,7 +155,7 @@ export function Showcase({
               aria-controls={gridId}
               onChange={(event) => setSelectedLifecycle(event.target.value as 'all' | ProjectLifecycle)}
             >
-              {lifecycleFilters.map((item) => (
+              {availableLifecycles.map((item) => (
                 <option key={item.id} value={item.id}>{item.label}</option>
               ))}
             </select>

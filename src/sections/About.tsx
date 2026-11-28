@@ -15,13 +15,13 @@ const skills = [
     name: 'Systems & tooling',
     scene: 'projects',
     icon: 'code',
-    tools: ['Linux / Arch', 'Python', 'Rust', 'Git'],
+    tools: ['Linux / Arch', 'Python', 'Rust', 'SQL Server', 'Git'],
   },
   {
     name: 'Data Science + AI',
     scene: 'data',
     icon: 'globe',
-    tools: ['Python', 'GeoPandas', 'MLP / CNN', 'OpenCV'],
+    tools: ['GeoPandas', 'QGIS / ArcGIS', 'MLP / CNN', 'OpenCV'],
   },
 ] as const
 
@@ -68,13 +68,35 @@ export function About({ motionEnabled, embedded = false }: { motionEnabled: bool
                 <p className="eyebrow">MAY 2026 TO PRESENT</p>
                 <h3>Data Science Intern</h3>
                 <p>Sala Enterprises</p>
+                <span className="muted">GIS, spatial data &amp; telemetry</span>
               </div>
               <div className="timeline-item">
                 <span className="timeline-dot" />
-                <p className="eyebrow">EDUCATION</p>
-                <h3>Computer Science</h3>
+                <p className="eyebrow">SEP 2025 TO PRESENT</p>
+                <h3>Library Services Officer</h3>
+                <p>British Council (BConnected)</p>
+                <span className="muted">Salesforce, Koha LMS &amp; reporting</span>
+              </div>
+              <div className="timeline-item">
+                <span className="timeline-dot" />
+                <p className="eyebrow">MAY 2023 TO OCT 2025</p>
+                <h3>Technical Assistant (Infrastructure)</h3>
+                <p>Educational Services Network (ESN)</p>
+                <span className="muted">SQL Server, web hosting &amp; L1/L2 support</span>
+              </div>
+              <div className="timeline-item">
+                <span className="timeline-dot" />
+                <p className="eyebrow">2025 TO 2027 (EXPECTED)</p>
+                <h3>BSc Computer Science</h3>
                 <p>Edith Cowan University</p>
-                <span className="muted">BSc · Cybersecurity major</span>
+                <span className="muted">Cybersecurity major</span>
+              </div>
+              <div className="timeline-item">
+                <span className="timeline-dot" />
+                <p className="eyebrow">2023 TO 2025</p>
+                <h3>Associate Degree in General Studies</h3>
+                <p>Keiser University (USA)</p>
+                <span className="muted">4.0 CGPA · Colombo Campus</span>
               </div>
             </div>
             <div className="background-location">

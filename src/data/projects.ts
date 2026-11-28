@@ -2,6 +2,7 @@ export type ProjectId =
   | 'neos'
   | 'ferrumcalc'
   | 'megis'
+  | 'streampush'
   | 'museek'
   | 'hsfix'
   | 'forensics'
@@ -24,7 +25,7 @@ export type Project = {
   tags?: string[]
 }
 
-// Keep this list limited to original public repositories on github.com/uthsarad.
+// Curated personal projects (plus private builds explicitly retained here).
 export const projects: Project[] = [
   {
     id: 'neos',
@@ -64,6 +65,18 @@ export const projects: Project[] = [
     tags: ['python', 'tools', 'gis'],
   },
   {
+    id: 'streampush',
+    emoji: '📡',
+    title: 'StreamPush',
+    desc: 'A multi-endpoint remote playback utility that pushes media across Kodi, VLC, Plex, and Jellyfin targets over a Tailscale network fabric with a unified registry.',
+    kind: 'Personal Project',
+    stack: 'Python · Tailscale · Media APIs',
+    status: 'Active development',
+    lifecycle: 'ongoing',
+    url: 'https://github.com/uthsarad/StreamPush',
+    tags: ['systems', 'tools', 'python'],
+  },
+  {
     id: 'museek',
     emoji: '🎵',
     title: 'Museek',
@@ -71,7 +84,7 @@ export const projects: Project[] = [
     kind: 'Private Project',
     stack: 'mpv · Music playback',
     status: 'Private',
-    lifecycle: 'unknown',
+    lifecycle: 'completed',
     tags: ['tools', 'audio'],
   },
   {
@@ -82,7 +95,7 @@ export const projects: Project[] = [
     kind: 'Developer Tool',
     stack: 'Python · Git',
     status: 'Usable',
-    lifecycle: 'unknown',
+    lifecycle: 'completed',
     url: 'https://github.com/uthsarad/hsfix',
     tags: ['tools', 'python', 'git'],
   },
@@ -97,7 +110,7 @@ export const coursework: Project[] = [
     kind: 'Coursework',
     stack: 'Digital forensics',
     status: 'CSG2305',
-    lifecycle: 'unknown',
+    lifecycle: 'completed',
     tags: ['security', 'coursework'],
   },
   {
@@ -108,7 +121,7 @@ export const coursework: Project[] = [
     kind: 'Coursework',
     stack: 'MLP · CNN',
     status: 'CSG2341',
-    lifecycle: 'unknown',
+    lifecycle: 'completed',
     tags: ['ai', 'coursework'],
   },
   {
@@ -119,7 +132,7 @@ export const coursework: Project[] = [
     kind: 'Coursework',
     stack: 'Python · Pyro5 · SQLite',
     status: 'Distributed systems',
-    lifecycle: 'unknown',
+    lifecycle: 'completed',
     url: 'https://github.com/uthsarad/dsrpc',
     tags: ['systems', 'python', 'coursework'],
   },
