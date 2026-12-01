@@ -2,7 +2,8 @@
   --hole-x: 58vw;
   --hole-y: 50vh;
   --hole-drift-start: 140px;
-  position: fixed;
+  /* Clip the oversized visual within its fixed, viewport-sized ambient parent. */
+  position: absolute;
   left: var(--hole-x);
   top: var(--hole-y);
   /* Large enough that the lensed disc and glow fill the whole screen. */

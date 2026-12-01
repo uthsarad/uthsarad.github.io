@@ -33,6 +33,7 @@ const output = resolve(option('--output', process.env.SPACE_TRIP_OUTPUT ?? join(
 const only = new Set((option('--only', '') ?? '').split(',').map((value) => value.trim()).filter(Boolean))
 const pages = JSON.parse(await readFile(new URL('../src/data/pages.json', import.meta.url), 'utf8'))
 const routeOrder = ['home', 'projects', 'coursework', 'about', 'contact']
+const articleRoutes = Object.keys(pages).filter((id) => !routeOrder.includes(id))
 const timeout = 45000
 
 const exists = async (path) => access(path).then(() => true, () => false)
@@ -295,7 +296,7 @@ async function phaseCount(page) {
 }
 
 function expectedTitle(id) {
-  return `${id === 'home' ? 'Portfolio' : pages[id].label} | Uthsara Dahanaike`
+  return pages[id].title
 }
 
 async function test(name, run) {
@@ -361,16 +362,10 @@ try {
       const span = phases[phases.length - 1].at - phases[0].at
       assert.ok(span <= 3000, `Transit must settle quickly (~1.5s): ${span}ms`)
       assert.equal(new URL(page.url()).pathname, '/projects/', 'URL updates after transit')
-      // The tab follows reading topics, so the first card row can already show
-      // FerrumCalc here. Preview the real destination heading for an exact title
-      // check without forcing document.title or changing main's keyboard focus.
-      const readingTitle = await page.title()
-      await page.locator('#main h1 .topic-title').hover()
-      await page.waitForFunction((title) => document.title === title, expectedTitle('projects'), { timeout })
-      assert.equal(await page.title(), expectedTitle('projects'), 'Destination heading previews the correct document title')
+      assert.equal(await page.title(), expectedTitle('projects'), 'Title reflects the destination route')
       const canonical = await page.locator('link[rel="canonical"]').getAttribute('href')
       assert.equal(canonical, 'https://uthsarad.github.io' + pages.projects.href, 'Canonical metadata reflects the destination route, not a reading topic')
-      report.diagnostics.push({ name: 'navigation-titles', readingTitle, headingTitle: await page.title(), canonical })
+      report.diagnostics.push({ name: 'navigation-titles', title: await page.title(), canonical })
       const projectsH1 = await page.locator('#main h1').textContent()
       assert.ok(projectsH1.trim().length > 0 && projectsH1 !== homeH1, 'h1 reflects the destination page')
       assert.equal(await page.locator('#main').evaluate((main) => document.activeElement === main), true, 'main is focused after transit')
@@ -560,7 +555,10 @@ try {
     }))
 
     await test('missing-assets', () => withPage('missing-assets', { missingAssets: true }, async (page, diagnostics) => {
-      await visit(page, 'home', { renderer: false })
+      await Promise.all([
+        page.waitForEvent('requestfailed', { predicate: (request) = URL(request.url()).pathname.endsWith('.dat'), timeout }),
+        visit(page, 'home', { renderer: false }),
+      ])
       await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.black-hole__fallback')).opacity) > 0.9, null, { timeout })
       assert.ok(diagnostics.assetsBlocked > 0, 'Missing-assets test must actually block a renderer asset')
       assert.equal(await page.evaluate(() => document.querySelector('.black-hole')?.dataset.ready), 'false', 'Renderer stays unavailable without data files')

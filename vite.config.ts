@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath, URL } from 'node:url'
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import pages from './src/data/pages.json'
@@ -16,7 +17,18 @@ if (resumeAvailable && !readFileSync(resumeFile).subarray(0, 5).equals(Buffer.fr
 export default defineConfig({
   // Root GitHub Pages repo (uthsarad.github.io) is served from '/', so keep base '/'.
   base: '/',
-  define: { __RESUME_AVAILABLE__: JSON.stringify(resumeAvailable) },
+  define: {
+    __RESUME_AVAILABLE__: JSON.stringify(resumeAvailable),
+    // A changed binary format must not reuse a cached table from the previous build.
+    __TABLE_VERSIONS__: JSON.stringify(Object.fromEntries(
+      ['deflection', 'inverse_radius', 'black_body', 'doppler'].map((name) => [name,
+        createHash('sha256').update(readFileSync(new URL(`./public/black-hole/${name}.dat`, import.meta.url))).digest('hex').slice(0, 12),
+      ]),
+    )),
+    __PAGE_INDEX__: JSON.stringify(Object.fromEntries(
+      Object.entries(pages).map(([id, { href, label }]) => [id, { href, label }]),
+    )),
+  },
   plugins: [
     react(),
     {
