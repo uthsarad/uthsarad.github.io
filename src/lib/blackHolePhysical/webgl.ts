@@ -381,10 +381,10 @@ export function createPhysicalBlackHoleRenderer(
 		assertActive();
 		const base = assetBase.endsWith('/') ? assetBase : `${assetBase}/`;
 		const [defData, invData, bbData, dopData] = await Promise.all([
-			loadHalfFloatDat(`${base}deflection.dat`, abort.signal),
-			loadFloatDat(`${base}inverse_radius.dat`, abort.signal),
-			loadFloatDat(`${base}black_body.dat`, abort.signal),
-			loadHalfFloatDat(`${base}doppler.dat`, abort.signal),
+			loadHalfFloatDat(`${base}deflection.dat?v=${__TABLE_VERSIONS__.deflection}`, abort.signal),
+			loadFloatDat(`${base}inverse_radius.dat?v=${__TABLE_VERSIONS__.inverse_radius}`, abort.signal),
+			loadFloatDat(`${base}black_body.dat?v=${__TABLE_VERSIONS__.black_body}`, abort.signal),
+			loadHalfFloatDat(`${base}doppler.dat?v=${__TABLE_VERSIONS__.doppler}`, abort.signal),
 		]);
 
 		assertActive();

@@ -33,9 +33,13 @@ function topicFrom(element: Element | null, interactive = false): Topic | null {
 }
 
 export function useScene(page: PageId | undefined) {
+  const routeScene = page === 'forensics' || page === 'coursework' ? 'coursework'
+    : page === 'contact' || page === 'about' ? page
+    : !page || page === 'home' ? 'home' : 'projects'
+  const routeSection = routeScene === 'home' ? 'hero' : routeScene === 'coursework' ? 'projects' : routeScene
   const initial: Topic = {
     label: page && page !== 'home' ? pages[page].label : 'Portfolio',
-    scene: page ?? 'home',
+    scene: routeScene,
   }
   const [reading, setReading] = useState(initial)
   const [pinned, setPinned] = useState<Topic | null>(null)
@@ -43,7 +47,7 @@ export function useScene(page: PageId | undefined) {
   const [focused, setFocused] = useState<Topic | null>(null)
   const progressRef = useRef<HTMLSpanElement>(null)
   const [section, setSection] = useState<SectionId | undefined>(
-    page === 'home' ? 'hero' : page,
+    routeSection,
   )
 
   useEffect(() => {
@@ -54,7 +58,7 @@ export function useScene(page: PageId | undefined) {
     let sections: { topic: Topic; top: number; bottom: number }[] = []
     let anchors: { id: SectionId; top: number }[] = []
     let previousSection: SectionId | undefined
-    setSection(page === 'home' ? 'hero' : page)
+    setSection(routeSection)
     setReading(initial)
     setPinned(null)
     setHovered(null)

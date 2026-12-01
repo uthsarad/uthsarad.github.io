@@ -59,35 +59,24 @@ export default function App({
   }, [])
 
   useEffect(() => {
-    document.title = `${page ? scene.label : 'Page not found'} | ${profile.name}`
-  }, [page, scene.label])
-
-  useEffect(() => {
     document
       .querySelector<HTMLLinkElement>('#portfolio-favicon')
       ?.setAttribute('href', sceneFavicon(scene.scene))
   }, [scene.scene])
 
   useEffect(() => {
-    if (!page) return
-    const metadata = pages[page]
-    document
-      .querySelector('meta[name="description"]')
-      ?.setAttribute('content', metadata.description)
-    document
-      .querySelector('link[rel="canonical"]')
-      ?.setAttribute('href', 'https://uthsarad.github.io' + metadata.href)
-    for (const [key, value] of Object.entries({
-      'og:title': metadata.title,
-      'og:description': metadata.description,
-      'og:url': 'https://uthsarad.github.io' + metadata.href,
-      'twitter:title': metadata.title,
-      'twitter:description': metadata.description,
-    })) {
-      document
-        .querySelector(`meta[property="${key}"], meta[name="${key}"]`)
-        ?.setAttribute('content', value)
+    if (!page) {
+      document.title = `Page not found | ${profile.name}`
+      return
     }
+    // The direct production document already contains its full metadata.
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!import.meta.env.DEV && canonical?.href === 'https://uthsarad.github.io' + pages[page].href) return
+    let current = true
+    void import('./lib/route-metadata').then(({ applyMetadata }) => {
+      if (current) applyMetadata(page)
+    }).catch(() => { if (current) document.title = `${pages[page].label} | ${profile.name}` })
+    return () => { current = false }
   }, [page])
 
   useEffect(() => {

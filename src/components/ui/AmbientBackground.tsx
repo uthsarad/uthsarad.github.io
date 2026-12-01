@@ -15,8 +15,6 @@ export function AmbientBackground({
   section?: SectionId
 }) {
   return (
-    <div className="ambient-background" data-section={section} aria-hidden="true">
-      <BlackHole page={page} scene={scene} enabled={motionEnabled} />
-    </div>
+    <BlackHole page={page} scene={scene} section={section} enabled={motionEnabled} />
   )
 }

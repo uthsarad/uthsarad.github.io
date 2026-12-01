@@ -22,11 +22,11 @@ type Pose = {
 }
 const keys: (keyof Pose)[] = ['x', 'y', 'scale', 'roll', 'yaw', 'pitch', 'incl', 'dist']
 
-const waypoints: Record<string, Pose> = {
+const waypoints: Record<(typeof sectionEntries)[number]['id'], Pose> = {
   hero: { x: 0, y: 0, scale: 1.05, roll: 0, yaw: 0, pitch: 0, incl: 0.12, dist: 19 },
-  interests: { x: -12, y: -8, scale: 0.92, roll: -9, yaw: 0.1, pitch: -0.04, incl: 0.5, dist: 18 },
+  skills: { x: -12, y: -8, scale: 0.92, roll: -9, yaw: 0.1, pitch: -0.04, incl: 0.5, dist: 18 },
   projects: { x: -38, y: 10, scale: 0.86, roll: 11, yaw: -0.12, pitch: 0.05, incl: 0.03, dist: 22 },
-  coursework: { x: -6, y: -10, scale: 0.96, roll: -6, yaw: 0.08, pitch: -0.06, incl: 0.62, dist: 17 },
+  experience: { x: -6, y: -10, scale: 0.96, roll: -6, yaw: 0.08, pitch: -0.06, incl: 0.62, dist: 17 },
   about: { x: -32, y: 8, scale: 0.9, roll: 13, yaw: -0.1, pitch: 0.06, incl: -0.28, dist: 21 },
   contact: { x: -14, y: -4, scale: 1.18, roll: -4, yaw: 0.04, pitch: 0, incl: 0.3, dist: 16 },
 }

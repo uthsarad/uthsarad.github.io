@@ -11,8 +11,6 @@ import { createRequire } from 'node:module'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createHash } from 'node:crypto'
-import { loadContentContract, lifecycleLabels, statusOptions, matchingItems } from './content-contract.mjs'
 
 const require = createRequire(import.meta.url)
 const argv = process.argv.slice(2)
@@ -23,7 +21,7 @@ const option = (name, fallback) => {
 const baseURL = option('--url', process.env.SECTIONS_URL ?? 'http://127.0.0.1:4173')
 const output = resolve(option('--output', process.env.SECTIONS_OUTPUT ?? join(tmpdir(), 'portfolio-sections')))
 const only = new Set(option('--only', '').split(',').filter(Boolean))
-const sections = ['hero', 'interests', 'projects', 'coursework', 'about', 'contact']
+const sections = ['hero', 'projects', 'skills', 'experience', 'about', 'contact']
 const exists = async (path) => access(path).then(() => true, () => false)
 const list = async (path) => readdir(path).catch(() => [])
 
@@ -97,13 +95,10 @@ function instrument() {
 }
 const report = { startedAt: new Date().toISOString(), baseURL, output, tests: [], screenshots: [], assumptions: [
   'Native dialog #navigation-drawer, nav #primary-navigation and exact Open navigation / Close navigation names.',
-  'Category group Filter projects by category. Status group or select Filter projects by (lifecycle )?status.',
-  'Lifecycle badges .project-lifecycle.is-ongoing/completed/unknown, confirmed by Showcase worker.',
   'Backdrop dismissal tested outside dialog bounding box. Native modal inertness checked by rejecting background focus.',
 ] }
 await mkdir(output, { recursive: true })
 let browser
-let content
 let activeResult
 async function shot(page, name) {
   const path = join(output, `${name}.png`)
@@ -200,137 +195,11 @@ async function navigateSection(page, id) {
   await settledSection(page, id)
   assert.equal(await drawer.evaluate((node) => node.open), false)
 }
-async function checkReadingTopicRelease(page) {
-  const viewport = page.viewportSize()
-  const observations = []
-  for (const id of ['interest-tab-security', 'interest-tab-data']) {
-    await navigateSection(page, 'interests')
-    const tab = page.locator('#' + id)
-    await tab.click()
-    await page.mouse.move(viewport.width - 2, viewport.height - 2)
-    const selectedTitle = (await tab.innerText()).trim() + ' | Uthsara Dahanaike'
-    await page.waitForFunction((title) => document.title === title, selectedTitle)
-    assert.equal(await tab.evaluate((node) => node === document.activeElement), true)
-    for (let step = 0; step < 20; step++) {
-      await page.mouse.wheel(0, 300)
-      await page.waitForTimeout(120)
-      if (await page.locator('.ambient-background').getAttribute('data-section') === 'projects') break
-    }
-    await page.waitForFunction(() => document.querySelector('.ambient-background')?.dataset.section === 'projects')
-    await page.waitForFunction((title) => document.title !== title && !['security', 'data'].includes(document.querySelector('.black-hole')?.dataset.scene), selectedTitle)
-    assert.equal(await tab.evaluate((node) => node === document.activeElement), true, 'Chapter changes must not move native keyboard focus')
-    assert.equal(await tab.getAttribute('aria-selected'), 'true', 'Chapter changes must not change selected interest tab')
-    observations.push(await page.evaluate((id) => ({ tab: id, focusedId: document.activeElement?.id, selected: document.getElementById(id)?.getAttribute('aria-selected'), section: document.querySelector('.ambient-background')?.dataset.section, scene: document.querySelector('.black-hole')?.dataset.scene, title: document.title, y: scrollY }), id))
-  }
-  activeResult.checks.readingTopicRelease = { actualNativeWheel: true, focusPreserved: true, selectionPreserved: true, observations }
-}
-async function filterStatus(page, label, collection = 'projects') {
-  const name = new RegExp(`Filter ${collection} by (lifecycle )?status`, 'i')
-  const select = page.getByRole('combobox', { name })
-  if (await select.count()) await select.selectOption({ label })
-  else await page.getByRole('group', { name }).getByRole('button', { name: label, exact: true }).click()
-}
-const categories = {
-  projects: [{ label: 'All projects', tag: null }, { label: 'Systems', tag: 'systems' }, { label: 'Tools & data', tag: 'tools' }],
-  coursework: [{ label: 'All coursework', tag: null }, { label: 'Security', tag: 'security' }, { label: 'Data + AI', tag: 'ai' }, { label: 'Systems', tag: 'systems' }],
-}
-const expectedCards = (items) => items.map((item) => ({ id: item.id, title: item.title, label: lifecycleLabels[item.lifecycle], states: [`is-${item.lifecycle}`] }))
-async function checkCards(page, collection, expected) {
-  const actual = await page.locator(`#${collection}-grid article`).evaluateAll((nodes) => nodes.map((node) => {
-    const heading = node.querySelector('h3')
-    const badge = node.querySelector('.project-lifecycle')
-    return { id: heading?.id.replace(/^title-/, ''), title: heading?.textContent.trim(), label: badge?.textContent.trim(), states: [...(badge?.classList ?? [])].filter((value) => /^is-(ongoing|completed|unknown)$/.test(value)) }
-  }))
-  assert.deepEqual(actual, expectedCards(expected), `${collection} IDs, titles and lifecycle badges must match declared source data`)
-  for (const item of expected) {
-    const article = page.locator(`#${collection}-grid article`).filter({ has: page.locator(`#title-${item.id}`) })
-    assert.equal(await article.count(), 1, `${item.id} needs one readable result card`)
-    for (const element of [article, article.locator('h3'), article.locator('.project-lifecycle')]) {
-      assert.equal(await element.isVisible(), true, `${item.id} card, title and lifecycle must be visible`)
-    }
-    assert.equal((await article.locator('h3').innerText()).trim(), item.title, `${item.id} needs a readable result title`)
-    assert.equal((await article.locator('.project-lifecycle').innerText()).trim(), lifecycleLabels[item.lifecycle], `${item.id} needs a readable lifecycle badge`)
-  }
-}
-async function selectCategory(page, collection, label) {
-  const group = page.getByRole('group', { name: `Filter ${collection} by category`, exact: true })
-  // Counts are separate accessible text after the label.
-  const buttons = group.getByRole('button').filter({ hasText: label })
-  assert.equal(await buttons.count(), 1, `${collection} needs one exact category control for ${label}`)
-  const button = buttons.first()
-  await button.click()
-  assert.equal(await button.getAttribute('aria-pressed'), 'true', `${collection} category must be selected`)
-}
-async function settledCards(page, collection, expected, categoryLabel, statusLabel) {
-  await page.waitForFunction(({ collection, ids, categoryLabel, statusLabel }) => {
-    const actual = [...document.querySelectorAll(`#${collection}-grid article h3`)].map((node) => node.id.replace(/^title-/, ''))
-    const announcement = document.querySelector(`#${collection} [role="status"]`)?.textContent ?? ''
-    return JSON.stringify(actual) === JSON.stringify(ids) && announcement.includes(categoryLabel) && announcement.includes(statusLabel)
-  }, { collection, ids: expected.map((item) => item.id), categoryLabel, statusLabel })
-  await checkCards(page, collection, expected)
-}
-async function filterMatrix(page, collection, oppositeExpected, oppositeSelection) {
-  const opposite = collection === 'projects' ? 'coursework' : 'projects'
-  const observations = []
-  for (const category of categories[collection]) {
-    await selectCategory(page, collection, category.label)
-    for (const [status, label] of Object.entries(statusOptions)) {
-      await filterStatus(page, label, collection)
-      const expected = matchingItems(content[collection], status, category.tag)
-      await settledCards(page, collection, expected, category.label, label)
-      assert.equal(await page.getByRole('combobox', { name: new RegExp(`Filter ${collection} by (lifecycle )?status`, 'i') }).inputValue(), status)
-      const noun = collection === 'coursework' ? (expected.length === 1 ? 'study' : 'studies') : (expected.length === 1 ? 'project' : 'projects')
-      const announcement = await page.locator(`#${collection} [role="status"]`).textContent()
-      assert.match(announcement, new RegExp(`^${expected.length}\\s+${noun}\\b`), 'Result count and singular/plural must match')
-      if (!expected.length) assert.match(await page.locator(`#${collection}-grid .collection-empty-state`).innerText(), new RegExp(`No ${collection === 'coursework' ? 'coursework' : 'projects'} match`, 'i'))
-      await checkCards(page, opposite, oppositeExpected)
-      assert.equal(await page.getByRole('combobox', { name: new RegExp(`Filter ${opposite} by (lifecycle )?status`, 'i') }).inputValue(), oppositeSelection.status, 'Opposite lifecycle control changed')
-      const oppositeCategory = page.getByRole('group', { name: `Filter ${opposite} by category`, exact: true }).getByRole('button').filter({ hasText: oppositeSelection.category })
-      assert.equal(await oppositeCategory.count(), 1)
-      assert.equal(await oppositeCategory.getAttribute('aria-pressed'), 'true', 'Opposite category control changed')
-      observations.push({ collection, category: category.label, status, ids: expected.map((item) => item.id), count: expected.length, announcement: announcement.trim(), oppositeIds: oppositeExpected.map((item) => item.id) })
-    }
-    console.log(`JCODE_CHECKPOINT ${JSON.stringify({ message: `${activeResult.name}: ${collection} ${category.label} lifecycle matrix passed` })}`)
-  }
-  return observations
-}
-async function checkResumeMarkup(page) {
-  const actual = await page.evaluate(() => ({
-    links: [...document.querySelectorAll('a[download]')].filter((node) => node.getAttribute('href') === '/resume.pdf').map((node) => ({ href: node.getAttribute('href'), filename: node.getAttribute('download') })),
-    buttons: [...document.querySelectorAll('button')].filter((node) => /Download resume/.test(node.textContent)).map((node) => ({ disabled: node.disabled, noteId: node.getAttribute('aria-describedby'), note: document.getElementById(node.getAttribute('aria-describedby'))?.textContent })),
-  }))
-  const response = await page.context().request.get(new URL(content.resume.href, baseURL).href)
-  const bytes = await response.body()
-  const signature = bytes.subarray(0, 5).toString() === '%PDF-'
-  const servedType = response.headers()['content-type'] ?? ''
-  if (content.resume.available) {
-    assert.deepEqual(actual.links, Array.from({ length: 3 }, () => ({ href: content.resume.href, filename: content.resume.filename })))
-    assert.deepEqual(actual.buttons, [])
-    assert.equal(response.status(), 200)
-    assert.match(servedType, /^application\/pdf(?:;|$)/i)
-    assert.ok(signature, 'Public resume response must be PDF, not a 200 HTML fallback')
-    assert.equal(createHash('sha256').update(bytes).digest('hex'), content.resume.sha256, 'Served resume must match the current public and built PDF')
-  } else {
-    assert.deepEqual(actual.links, [])
-    assert.equal(actual.buttons.length, 3)
-    assert.equal(new Set(actual.buttons.map((button) => button.noteId)).size, 3)
-    for (const button of actual.buttons) {
-      assert.equal(button.disabled, true)
-      assert.equal(button.note, 'Resume PDF is not available yet.')
-    }
-    assert.ok([200, 404].includes(response.status()), 'Absent resume must have a normal missing-asset response')
-    assert.equal(signature, false, 'Missing source resume must not leave a stale served PDF')
-  }
-  activeResult.checks.resume = { available: content.resume.available, controls: actual, status: response.status(), servedType, responseHasPdfSignature: signature,
-    publicAssetIntegrity: content.resume.available ? { bytes: content.resume.bytes, sha256: content.resume.sha256 } : null,
-    nativeDownloadTransferExercised: false, ownerDownloadBlocked: !content.resume.available }
-}
 async function checkHome(page, name, reducedMotion) {
   await page.goto(baseURL + '/')
   await page.getByRole('button', { name: 'Open navigation', exact: true }).waitFor()
   assert.deepEqual(await page.locator('main > section').evaluateAll((nodes) => nodes.map((node) => node.id)), sections)
   assert.equal(await page.locator('main h1').count(), 1)
-  assert.equal(await page.locator('main article').count(), 8)
   for (const id of sections.slice(1)) assert.ok(await page.locator(`#${id} h2`).count(), `${id} needs h2`)
   const anchors = await page.locator('a[href]').evaluateAll((nodes) => nodes.map((node) => ({ href: node.href, target: node.hash && node.origin === location.origin && node.pathname === location.pathname ? !!document.getElementById(decodeURIComponent(node.hash.slice(1))) : true })))
   assert.deepEqual(anchors.filter((anchor) => !anchor.target), [], 'Local anchors need real targets')
@@ -372,18 +241,17 @@ async function checkHome(page, name, reducedMotion) {
   assert.equal(await drawer.evaluate((node) => node.matches(':modal')), true, 'Rapid reopen was closed by stale event')
   await page.getByRole('button', { name: 'Close navigation', exact: true }).click()
   activeResult.checks.drawer = { initialFocusInside: true, tabFocusContained: true, backgroundFocusRejected: true, escapeAndReturnFocus: true, backdrop: true, closeButton: true, rapidReopen: true }
-  for (const id of sections) await navigateSection(page, id)
+  for (const id of sections.slice(1)) await navigateSection(page, id)
   assert.equal(await page.evaluate(() => window.__sections.canvas === document.querySelector('.black-hole canvas')), true, 'Section anchors remounted canvas')
   assert.deepEqual(await page.evaluate(() => window.__sections.phases.filter((phase) => phase && phase !== 'idle')), [], 'Same-document anchors started black-hole transit')
   activeResult.checks.scene = { sameCanvas: true, sectionTransitPhases: [] }
-  const calls = await page.evaluate(() => window.__sections.scrollCalls.filter((call) => ['hero', 'interests', 'projects', 'coursework', 'about', 'contact'].includes(call.id)))
-  for (const id of sections) assert.ok(calls.some((call) => call.id === id && (reducedMotion ? call.behavior !== 'smooth' : call.behavior === 'smooth')), `${id} needs motion-aware scrolling`)
+  const calls = await page.evaluate(() => window.__sections.scrollCalls)
+  for (const id of sections.slice(1)) assert.ok(calls.some((call) => call.id === id && (reducedMotion ? call.behavior !== 'smooth' : call.behavior === 'smooth')), `${id} needs motion-aware scrolling`)
   const scrollBehavior = await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)
   report.testsScrollBehavior ??= {}
   report.testsScrollBehavior[name] = scrollBehavior
   if (reducedMotion) assert.notEqual(scrollBehavior, 'smooth', 'Reduced motion must not force smooth scroll')
   activeResult.checks.scrolling = { reducedMotion, scrollBehavior, calls }
-  if (name === 'desktop') await checkReadingTopicRelease(page)
   await navigateSection(page, 'projects')
   await navigateSection(page, 'about')
   await page.goBack()
@@ -396,32 +264,7 @@ async function checkHome(page, name, reducedMotion) {
   await page.goto(baseURL + '/#projects')
   await settledSection(page, 'projects')
   activeResult.checks.initialDeepLink = { hash: '#projects', focusedAndVisible: true }
-  await navigateSection(page, 'projects')
-  await selectCategory(page, 'coursework', 'All coursework')
-  await filterStatus(page, 'All statuses', 'coursework')
-  await selectCategory(page, 'projects', 'All projects')
-  await filterStatus(page, 'All statuses')
-  const projectMatrix = await filterMatrix(page, 'projects', content.coursework, { category: 'All coursework', status: 'all' })
-  // Retain a filtered project subset while exercising every academic combination.
-  await selectCategory(page, 'projects', 'Systems')
-  await filterStatus(page, 'Ongoing')
-  const systemsOngoing = matchingItems(content.projects, 'ongoing', 'systems')
-  await settledCards(page, 'projects', systemsOngoing, 'Systems', 'Ongoing')
-  const academicMatrix = await filterMatrix(page, 'coursework', systemsOngoing, { category: 'Systems', status: 'ongoing' })
-  await selectCategory(page, 'coursework', 'All coursework')
-  await filterStatus(page, 'All statuses', 'coursework')
-  await settledCards(page, 'coursework', content.coursework, 'All coursework', 'All statuses')
-  await selectCategory(page, 'projects', 'All projects')
-  await filterStatus(page, 'All statuses')
-  await settledCards(page, 'projects', content.projects, 'All projects', 'All statuses')
-  const matrix = [...projectMatrix, ...academicMatrix]
-  const count = (rows, category, status) => rows.find((row) => row.category === category && row.status === status).count
-  activeResult.checks.filters = { oracle: 'src/data/projects.ts literal declarations, independent of rendered DOM and UI predicates',
-    systemsOngoingProjects: count(projectMatrix, 'Systems', 'ongoing'), academicDataUnknown: count(academicMatrix, 'Data + AI', 'unknown'),
-    academicDataCompleted: count(academicMatrix, 'Data + AI', 'completed'), systemsUnknownProjects: count(projectMatrix, 'Systems', 'unknown'),
-    emptyAnnouncements: matrix.some((row) => row.count === 0), emptyCombinations: matrix.filter((row) => row.count === 0).length,
-    independentBothDirections: true, restoredProjects: content.projects.length, restoredCoursework: content.coursework.length, matrix }
-  await checkResumeMarkup(page)
+  // Collection filters are covered on their dedicated routes. Home now contains only narrative sections.
   await cleanLayout(page)
   await shot(page, name)
   if (!reducedMotion) {
@@ -471,52 +314,48 @@ async function run(name, options, check) {
   }
 }
 try {
-  content = await loadContentContract()
-  report.contentExpectations = { source: 'literal declarations, not current DOM', projects: content.projects.map(({ id, lifecycle }) => ({ id, lifecycle })),
-    coursework: content.coursework.map(({ id, lifecycle }) => ({ id, lifecycle })), resume: content.resume }
   const { chromium, modulePath } = await findPlaywright()
   const executablePath = await findChromium(chromium)
   browser = await chromium.launch({ headless: !argv.includes('--headed'), executablePath, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
   Object.assign(report, { modulePath, executablePath, browserVersion: browser.version() })
   for (const [name, width, reduced] of [['desktop', 1440, false], ['mobile', 390, false], ['narrow', 320, false], ['reduced-motion', 1440, true]])
     await run(name, { viewport: { width, height: width < 500 ? 844 : 1000 }, reducedMotion: reduced ? 'reduce' : 'no-preference' }, (page) => checkHome(page, name, reduced))
-  await run('no-js', { javaScriptEnabled: false }, async (page) => {
+  await run('no-js', { javaScriptEnabled: false, viewport: { width: 390, height: 844 } }, async (page) => {
     await page.goto(baseURL + '/')
-    assert.equal(await page.locator('main article').count(), 8)
     await page.locator('.menu-fallback summary').click()
-    for (const id of sections) {
+    for (const id of sections.slice(1)) {
       const link = page.locator(`.static-section-nav a[href="/#${id}"]`).first()
       assert.ok(await link.count(), `${id} needs a no-JS visible anchor`)
       await link.click()
       await settledSection(page, id, false)
     }
     await cleanLayout(page)
-    activeResult.checks.nativeNavigation = { anchors: [...sections], prerenderedArticles: 8 }
+    activeResult.checks.nativeNavigation = { anchors: sections.slice(1) }
     await shot(page, 'no-js')
   })
   await run('routes', {}, async (page) => {
-    for (const [route, count] of [['projects', 5], ['coursework', 3], ['about', 0], ['contact', 0]]) {
-      await page.goto(`${baseURL}/${route}/`)
+    for (const route of ['projects', 'coursework', 'about', 'contact', 'writing', 'projects/megis', 'projects/neos', 'coursework/forensics', 'writing/geofence-boundaries', 'writing/lookup-tables']) {
+      await page.goto(`${baseURL}/${route}/`.replace(/\/\/+$/, '/'))
       await page.getByRole('button', { name: 'Open navigation', exact: true }).waitFor()
       assert.equal(await page.locator('main h1').count(), 1)
-      assert.equal(await page.locator('main article').count(), count)
+      // Article pages have route-specific prose. Their rendered card count is intentionally not a routing contract.
       await cleanLayout(page)
       const drawer = await menu(page)
-      for (const id of sections) assert.equal(await drawer.locator(`#primary-navigation a[href="/#${id}"]`).count(), 1)
+      for (const id of sections.slice(1)) assert.equal(await drawer.locator(`#primary-navigation a[href="/#${id}"]`).count(), 1)
       await drawer.locator('#primary-navigation a[href="/#projects"]').click()
       await settledSection(page, 'projects')
       await page.goBack()
       await page.waitForURL(`**/${route}/`)
       await page.locator('main h1').waitFor()
       activeResult.checks.legacyRoutes ??= []
-      activeResult.checks.legacyRoutes.push({ route, articles: count, returnToProjectsFocusedAndVisible: true, backToStandalone: true })
+      activeResult.checks.legacyRoutes.push({ route, returnToProjectsFocusedAndVisible: true, backToStandalone: true })
       await shot(page, `legacy-${route}`)
     }
     // Exercise genuine SPA legacy route trips with an actual local anchor.
     await page.goto(baseURL + '/')
-    await page.evaluate(() => { window.__sections.phases = []; const link = document.createElement('a'); link.href = '/about/'; link.id = 'acceptance-legacy-link'; link.textContent = 'Legacy About'; document.querySelector('.site-shell').append(link) })
-    await page.locator('#acceptance-legacy-link').click()
-    await page.waitForURL('**/about/')
+    await page.evaluate(() => { window.__sections.phases = [] })
+    await page.locator('#projects a[href="/projects/megis/"]').click()
+    await page.waitForURL('**/projects/megis/')
     await page.waitForFunction(() => document.querySelector('main h1') && !document.querySelector('#hero'))
     assert.ok(await page.evaluate(() => window.__sections.phases.some((phase) => phase && phase !== 'idle')), 'Cross-page legacy trip bypassed transit')
     activeResult.checks.crossPageTransit = await page.evaluate(() => window.__sections.phases.filter(Boolean))

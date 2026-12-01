@@ -40,9 +40,10 @@ test('Every public page has a deployable document, unique metadata, and valid bu
     )
     const socialImage = meta.find((tag) => tag.includes('property="og:image"'))
     assert.ok(
-      socialImage?.includes('content="' + origin + '/og-card.png"'),
+      socialImage?.includes('content="' + origin + page.image + '"'),
       'Social preview image must be declared on every page',
     )
+    await access(new URL('dist' + page.image, root))
     const description = meta.find((tag) => tag.includes('name="description"'))
     assert.ok(
       description?.includes(page.description),
@@ -68,7 +69,7 @@ test('Every public page has a deployable document, unique metadata, and valid bu
   await access(new URL('dist/og-card.png', root))
 })
 
-test('Sitemap includes all five pages and the static 404 remains available', async () => {
+test('Sitemap includes every registered route and the static 404 remains available', async () => {
   const sitemap = await readFile(new URL('dist/sitemap.xml', root), 'utf8')
   const locations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
     (match) => match[1],
@@ -86,26 +87,20 @@ test('Sitemap includes all five pages and the static 404 remains available', asy
 
 test('Every route ships complete readable HTML before JavaScript executes', async () => {
   const expected = {
-    '/': {
-      text: 'Computer Science student in Colombo',
-      articles: content.projects.length + content.coursework.length,
-    },
-    '/projects/': { text: 'FerrumCalc', articles: content.projects.length },
-    '/coursework/': {
-      text: 'Osteoporosis Detection',
-      articles: content.coursework.length,
-    },
-    '/about/': { text: 'Edith Cowan University', articles: 0 },
-    '/contact/': { text: 'mailto:uthsarad@gmail.com', articles: 0 },
+    home: 'View selected work', projects: 'Museek', coursework: 'Osteoporosis Detection',
+    about: 'Visora', contact: 'mailto:uthsarad@gmail.com', writing: '/writing/lookup-tables/',
+    megis: '/studies/replay.py', forensics: 'fictional', neos: 'subvolume',
+    boundaries: 'covers', lookup: 'deflection.dat',
   }
-  for (const [href, content] of Object.entries(expected)) {
+  assert.deepEqual(Object.keys(expected).sort(), Object.keys(pages).sort())
+  for (const [id, { href }] of Object.entries(pages)) {
     const html = await readFile(
       new URL('dist' + href + 'index.html', root),
       'utf8',
     )
     const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1]
     assert.ok(
-      main?.includes(content.text),
+      main?.includes(expected[id]),
       href + ' must contain its actual page content',
     )
     assert.equal(
@@ -113,7 +108,10 @@ test('Every route ships complete readable HTML before JavaScript executes', asyn
       1,
       'Each route needs one rendered main heading',
     )
-    assert.equal((main.match(/<article\b/g) ?? []).length, content.articles)
+    assert.equal((html.match(/<main\b/g) ?? []).length, 1, href + ' has one main landmark')
+    const count = { home: 3, projects: content.projects.length, coursework: content.coursework.length }[id]
+    if (count !== undefined) assert.equal((main.match(/<article\b/g) ?? []).length, count)
+    if (id === 'projects' || id === 'coursework') assertLifecycleBadges(main, content[id])
     assert.ok(
       !html.includes('<!--$!-->'),
       'Static render must not contain aborted Suspense boundaries',
@@ -123,7 +121,7 @@ test('Every route ships complete readable HTML before JavaScript executes', asyn
       'HTML must stay visible without waiting for an entrance animation',
     )
     assert.ok(gzipSync(html).length < 12000, href + ' HTML exceeded 12 kB gzip')
-    if (href === '/' || href === '/projects/') {
+    if (href === '/projects/') {
       assert.ok(
         main?.includes('href="https://neosweb.netlify.app/"'),
         href + ' must include the live NeOS website link',
@@ -135,35 +133,32 @@ test('Every route ships complete readable HTML before JavaScript executes', asyn
 test('Home section anchors, lifecycle badges, and optional resume are readable without JavaScript', async () => {
   const html = await readFile(new URL('dist/index.html', root), 'utf8')
   const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? ''
-  const sections = ['hero', 'interests', 'projects', 'coursework', 'about', 'contact']
+  const sections = ['hero', 'projects', 'skills', 'experience', 'about', 'contact']
   let previous = -1
   for (const id of sections) {
     const position = main.search(new RegExp(`<section\\b[^>]*id="${id}"`))
     assert.ok(position > previous, `${id} must be an ordered home section`)
     previous = position
-    assert.ok(html.includes(`href="/#${id}"`), `${id} needs a native navigation anchor`)
   }
-  for (const id of ['projects-title', 'coursework-title', 'projects-grid', 'coursework-grid'])
-    assert.equal([...html.matchAll(new RegExp(`\\bid="${id}"`, 'g'))].length, 1, `${id} must be unique`)
-  for (const id of ['projects-title', 'coursework-title'])
-    assert.match(main, new RegExp(`<h2\\b[^>]*id="${id}"`))
+  for (const alias of ['interests', 'coursework']) assert.ok(main.includes(`id="${alias}"`), `Keep legacy #${alias}`)
+  for (const path of ['/projects/', '/coursework/', '/projects/megis/', '/projects/neos/', '/coursework/forensics/', '/writing/'])
+    assert.ok(main.includes(`href="${path}"`), `Home must link to ${path}`)
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1])
   assert.equal(new Set(ids).size, ids.length, 'Home IDs must be unique')
-  assertLifecycleBadges(main, [...content.projects, ...content.coursework])
   const hasResume = content.resume.available
   for (const page of Object.values(pages)) {
     const document = await readFile(new URL('dist' + page.href + 'index.html', root), 'utf8')
-    for (const id of sections) assert.ok(document.includes(`href="/#${id}"`), `${page.href} menu needs ${id}`)
+    for (const id of sections.slice(1)) assert.ok(document.includes(`href="/#${id}"`), `${page.href} menu needs ${id}`)
     const expectedControls = page.href === '/' ? 3 : page.href === '/contact/' ? 2 : 1
     if (hasResume) {
       const links = [...document.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)]
-        .filter((match) => match[1].includes(`href="${content.resume.href}"`) && /Download resume/.test(match[2]))
+        .filter((match) => match[1].includes(`href="${content.resume.href}"`))
       assert.equal(links.length, expectedControls, `${page.href} needs every configured native resume link`)
       for (const link of links) assertResumeFilename(link[1], content.resume.filename)
     } else {
       assert.ok(!document.includes('href="/resume.pdf"'), 'No broken resume link')
       const buttons = [...document.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].filter((match) => /Download resume/.test(match[2]))
-      assert.equal(buttons.length, expectedControls, `${page.href} needs every explained unavailable control`)
+      assert.equal(buttons.length, page.href === '/' ? 2 : expectedControls, `${page.href} needs every explained unavailable control`)
       for (const button of buttons) {
         assert.ok(/\bdisabled(?:="")?/.test(button[1]), 'Absent resume must have a disabled download button')
         const explanation = button[1].match(/aria-describedby="([^"]+)"/)?.[1]
@@ -177,13 +172,6 @@ test('Direct visits preload reachable static page dependencies only, with bounde
   const manifest = JSON.parse(
     await readFile(new URL('dist/.vite/manifest.json', root), 'utf8'),
   )
-  const routes = {
-    '/': 'Home',
-    '/projects/': 'Showcase',
-    '/coursework/': 'Showcase',
-    '/about/': 'About',
-    '/contact/': 'Contact',
-  }
   const entry = await readFile(
     new URL('dist/' + manifest['index.html'].file, root),
   )
@@ -191,7 +179,7 @@ test('Direct visits preload reachable static page dependencies only, with bounde
     gzipSync(entry).length < 56000,
     'Shared runtime exceeded 56 kB gzip',
   )
-  for (const [href, section] of Object.entries(routes)) {
+  for (const {href, component: section} of Object.values(pages)) {
     const html = await readFile(
       new URL('dist' + href + 'index.html', root),
       'utf8',
@@ -210,6 +198,12 @@ test('Direct visits preload reachable static page dependencies only, with bounde
     }
     visit(pageKey)
     visit('index.html')
+    for (const key of reachable) {
+      for (const file of manifest[key].css ?? []) {
+        const links = html.match(/<link\b[^>]*>/g) ?? []
+        assert.ok(links.some((tag) => tag.includes('rel="stylesheet"') && tag.includes(`href="/${file}"`)), `${href} needs ${file} with JS disabled`)
+      }
+    }
     const pageFile = manifest[pageKey].file
     assert.ok(
       assets.has('/' + pageFile),
@@ -232,8 +226,7 @@ test('Direct visits preload reachable static page dependencies only, with bounde
       gzipBytes += gzipSync(
         await readFile(new URL('dist' + asset, root)),
       ).length
-    // Home embeds all collections, filters, About and Contact (measured 66,742 B gzip).
-    // Standalone legacy documents retain the original 62 kB ceiling.
+    // Preserve the original route budgets as the site gains content.
     const budget = href === '/' ? 70000 : 62000
     assert.ok(
       gzipBytes < budget,

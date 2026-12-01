@@ -4,9 +4,10 @@ Personal portfolio for cybersecurity, data science, AI, and systems work. Live a
 
 ## Highlights
 
-- **Single-flow landing page** covering Introduction, Interests, Projects, Coursework, About, and Contact, with prerendered standalone routes (`/projects/`, `/coursework/`, `/about/`, `/contact/`) for direct links and no-JavaScript readability.
-- **Physically based WebGL2 black hole background** (derived from Eric Bruneton's Schwarzschild beam tracer) with gravitational lensing, Doppler-shifted accretion disc, scroll-linked camera drift, reduced-motion / pause-switch support, and static fallback.
-- **Accessible navigation & filters** using a native `<dialog>` drawer, focus restoration, keyboard-navigable interest tabs, and composable category + lifecycle filters.
+- **Three featured studies:** replay a synthetic route against pinned mEgis code, inspect a fictional forensic timeline, or check what the NeOS snapshot configuration actually covers. Full catalogs remain at `/projects/` and `/coursework/`. The two shorter engineering notes live at `/writing/`.
+- **Evidence-led homepage:** project links, skills backed by worked examples, experience, education, collaboration credits, contact, and a downloadable two-page résumé. Eleven routes ship as complete HTML and the previous home anchors still resolve.
+- The black hole starts as a static image. Small screens and coarse pointers require an explicit opt-in for WebGL. Reduced motion, data saver, and a saved pause preference suppress the renderer. Binary lookup tables carry content-derived cache keys.
+- Desktop section links and the mobile drawer support keyboard navigation. Native links and a disclosure work without JavaScript. Category and lifecycle filters live in the project and coursework directories.
 - **Static prerendering & automated verification** via `scripts/build-pages.mjs` and GitHub Actions (HTML/JS gzip budgets, metadata, canonicals, sitemap, content contracts, startup timing, cancellation, and motion rate tests).
 
 ## Stack
@@ -36,6 +37,8 @@ npm run check:cancellation
 npm run check:motion
 npm run preview
 ```
+
+For the browser smoke test, start the production preview, point `PLAYWRIGHT_MODULE` at an installed Playwright module and `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` at Chrome if needed, then run `node scripts/check-portfolio-browser.mjs --url http://127.0.0.1:4173`. It measures five cold mobile visits per route and checks keyboard navigation, a no-JavaScript study visit, and Back. These are lab results, not field Core Web Vitals.
 
 ## Resume
 

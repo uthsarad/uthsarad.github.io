@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PageId } from '@/lib/pages'
+import type { SectionId } from '@/data/sections'
 import type { SceneId } from '@/lib/scene'
 import type { createPhysicalBlackHoleRenderer } from '@/lib/blackHolePhysical/webgl'
 import type { Camera } from '@/lib/blackHolePhysical/voyage'
@@ -11,9 +12,10 @@ type Renderer = ReturnType<typeof createPhysicalBlackHoleRenderer>
 const assetBase = `${import.meta.env.BASE_URL}black-hole/`
 
 /** Persistent, decorative Schwarzschild beam tracer. The page scroll flies the observer around the hole. */
-export function BlackHole({ page, scene, enabled }: {
+export function BlackHole({ page, scene, enabled, section }: {
   page: PageId
   scene: SceneId
+  section?: SectionId
   enabled: boolean
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
@@ -48,10 +50,22 @@ export function BlackHole({ page, scene, enabled }: {
     return () => connection.removeEventListener?.('change', update)
   }, [])
 
+  const [requiresConsent, setRequiresConsent] = useState<boolean | null>(null)
+  const [optedIn, setOptedIn] = useState(false)
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 700px), (pointer: coarse)')
+    const update = () => setRequiresConsent(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  const allowed = enabled && !reducedMotion && !saveData
+  const animate = allowed && (requiresConsent === false || (requiresConsent === true && optedIn))
+
   // Decorative voyage code loads after motion restoration and the first content paint.
   useEffect(() => {
     const root = rootRef.current
-    if (!root || !enabled || reducedMotion || saveData) return
+    if (!root || !animate) return
     let disposed = false
     let stop: (() => void) | undefined
     const cancelStartup = scheduleDecorativeStartup(() => {
@@ -66,13 +80,13 @@ export function BlackHole({ page, scene, enabled }: {
       cancelStartup()
       stop?.()
     }
-  }, [enabled, reducedMotion, saveData])
+  }, [animate])
 
   useEffect(() => {
     const canvas = canvasRef.current
     const root = rootRef.current
     setReady(false)
-    if (!canvas || !root || !enabled || reducedMotion || saveData) return
+    if (!canvas || !root || !animate) return
 
     let disposed = false
     let generation = 0
@@ -180,15 +194,36 @@ export function BlackHole({ page, scene, enabled }: {
       renderer = null
       cameraRef.current = null
     }
-  }, [enabled, reducedMotion, saveData])
+  }, [animate])
 
   return (
-    <div ref={rootRef} className="black-hole" data-page={page} data-scene={scene}
-      data-ready={ready} data-motion={enabled && !reducedMotion && !saveData} aria-hidden="true">
-      <div className="black-hole__visual">
-        <img className="black-hole__fallback" src={`${assetBase}preview-blue.jpg`} alt="" decoding="async" />
-        <canvas ref={canvasRef} className="black-hole__canvas" />
+    <>
+      {requiresConsent && allowed && (
+        <button
+          type="button"
+          className="ambient-motion-control"
+          aria-pressed={optedIn}
+          onClick={() => setOptedIn((value) => !value)}
+        >
+          Background animation
+        </button>
+      )}
+      <div className="ambient-background" data-section={section} aria-hidden="true">
+        <div
+          ref={rootRef}
+          className="black-hole"
+          data-page={page}
+          data-scene={scene}
+          data-ready={ready}
+          data-motion={animate}
+          aria-hidden="true"
+        >
+          <div className="black-hole__visual">
+            <img className="black-hole__fallback" src={`${assetBase}preview-blue.jpg`} alt="" decoding="async" />
+            <canvas ref={canvasRef} className="black-hole__canvas" />
+          </div>
+        </div>
       </div>
-    </div>
+    </>
   )
 }

@@ -3,7 +3,6 @@
  * node scripts/check-space-refresh.mjs --url http://127.0.0.1:4173 [--output directory]
  * --max-paint-ms 2000 asserts local paint timings. Use 0 to record live timings without a promise.
  * --bfcache attempts real restore separately, reporting BLOCKED unless persisted:true is observed.
- * --arrival-visual captures intro appearance separately, without timing acceptance claims.
  * --only name,name runs an explicitly recorded subset. Each workflow has a 45s diagnostic cap.
  * PLAYWRIGHT_MODULE and PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH match check-navigation.mjs.
  */
@@ -49,15 +48,8 @@ async function tools() {
   throw new Error('No existing Playwright. Set PLAYWRIGHT_MODULE to index.mjs. No packages are installed.')
 }
 // Installed before navigation, before the early head script. Timing never starts at DCL/load.
-function instrument({ paused = false, animationOff = false } = {}) {
-  if (paused) localStorage.setItem('portfolio:motion-paused', 'true')
-  const state = window.__spaceRefresh = { documentId: crypto.randomUUID(), samples: [], events: [], paints: [], lcp: [], longtasks: [], unsupported: [], firstVisible: null, firstHidden: null }
-  const arrival = () => {
-    const node = document.querySelector('.space-arrival')
-    if (!node) return { present: false, visible: false, fullyHidden: true }
-    const css = getComputedStyle(node)
-    return { present: true, visible: css.display !== 'none' && css.visibility === 'visible' && Number(css.opacity) > 0, fullyHidden: css.opacity === '0' && css.visibility === 'hidden', opacity: Number(css.opacity), visibility: css.visibility, display: css.display, pointerEvents: css.pointerEvents }
-  }
+function instrument() {
+  const state = window.__spaceRefresh = { documentId: crypto.randomUUID(), events: [], paints: [], lcp: [], longtasks: [], unsupported: [] }
   for (const type of ['paint', 'largest-contentful-paint', 'longtask']) {
     if (!PerformanceObserver.supportedEntryTypes.includes(type)) { state.unsupported.push(type); continue }
     new PerformanceObserver((entries) => {
@@ -69,29 +61,8 @@ function instrument({ paused = false, animationOff = false } = {}) {
     }).observe({ type, buffered: true })
   }
   for (const type of ['pointerdown', 'keydown', 'wheel', 'pagehide', 'pageshow']) addEventListener(type, (event) => {
-    state.events.push({ type, t: performance.now(), persisted: event.persisted ?? null, arrivalVisible: arrival().visible })
+    state.events.push({ type, t: performance.now(), persisted: event.persisted ?? null })
   }, { capture: true })
-  if (animationOff) {
-    const install = () => {
-      if (!document.head) return false
-      const style = document.createElement('style')
-      style.textContent = '.space-arrival,.space-arrival *{animation:none!important}'
-      document.head.append(style)
-      return true
-    }
-    if (!install()) {
-      const observer = new MutationObserver(() => { if (install()) observer.disconnect() })
-      observer.observe(document, { childList: true, subtree: true })
-    }
-  }
-  const sample = () => {
-    const value = { t: performance.now(), ...arrival() }
-    if (value.visible && state.firstVisible === null) state.firstVisible = value.t
-    if (value.fullyHidden && state.firstVisible !== null && state.firstHidden === null) state.firstHidden = value.t
-    state.samples.push(value)
-    if (value.t < 12000) requestAnimationFrame(sample)
-  }
-  requestAnimationFrame(sample)
 }
 const { chromium, modulePath } = await tools()
 const launch = { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || chromium.executablePath(), headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }
@@ -100,8 +71,6 @@ await mkdir(output, { recursive: true })
 const report = { url, startedAt: new Date().toISOString(), browser: await browser.version(), modulePath, maxPaintMs: maxPaint, selected, tests: [], limitations: [
   'Single lab navigation per performance condition, not field p75 or a universal network guarantee. Fonts and external failures retained separately.',
   'Latest LCP candidate observed through 5 seconds without input, not proof that no later candidate can occur. Software GPU, no CPU throttling.',
-  'Timed startup completion cases never request a screenshot before the completion deadline. Capture follows 3s. --arrival-visual is separate untimed visual evidence, not a causal explanation for prior failures.',
-  'Frame/computed-style observations plus screenshots, not every compositor frame. No-JS is checked after navigation because init scripts do not run.',
   'Contrast composites solid ancestor backgrounds. Gradients, sibling WebGL/images, shadows, pseudo-element scrims, and group opacity need pixel/manual review.',
   'BFCache is disabled by default in Playwright. --bfcache is an isolated best-effort attempt, never a synthetic event claim.'
 ] }
@@ -110,9 +79,8 @@ let workflowFinished = false
 const waitAt = (page, ms) => page.waitForFunction((deadline) => performance.now() >= deadline, ms)
 const snapshot = (page) => page.evaluate(() => window.__spaceRefresh)
 const opener = (page) => page.getByRole('button', { name: 'Open navigation', exact: true })
-const hidden = (page) => page.locator('.space-arrival').evaluate((node) => { const css = getComputedStyle(node); return css.opacity === '0' && css.visibility === 'hidden' })
 const expectedNoJsPreload = (entry, javaScriptEnabled, hrefs) => javaScriptEnabled === false && entry.phase === 'workflow' && entry.error === 'csp' && entry.resourceType === 'script' && !entry.external && hrefs.includes(entry.url)
-async function test(name, options, check, setup = async () => {}, path = '/', seed = {}) {
+async function test(name, options, check, setup = async () => {}, path = '/') {
   if (selected.length && !selected.includes(name)) return
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options })
   const page = await context.newPage()
@@ -149,7 +117,7 @@ async function test(name, options, check, setup = async () => {}, path = '/', se
   page.on('response', (response) => { if (response.status() >= 400) result.httpErrors.push({ url: response.url(), status: response.status(), external: new URL(response.url()).origin !== new URL(url).origin }) })
   const shot = async (suffix) => { const file = join(output, `${name}-${suffix}.png`); await page.screenshot({ path: file }); result.screenshots.push(file) }
   try {
-    await page.addInitScript(instrument, seed)
+    await page.addInitScript(instrument)
     await setup(page, context, note, result)
     const response = await page.goto(new URL(path, url).href, { waitUntil: 'commit' })
     assert.equal(response?.status(), 200, 'Document must respond successfully')
@@ -187,31 +155,6 @@ async function test(name, options, check, setup = async () => {}, path = '/', se
     catch (error) { result.teardownError = error.message; await writeFile(join(output, 'space-refresh.json'), JSON.stringify(report, null, 2)); throw error }
   }
 }
-async function completed(page, note, shot) {
-  await page.waitForFunction(() => window.__spaceRefresh.firstVisible !== null, null, { timeout: 2000 })
-  const active = await snapshot(page)
-  assert.equal(await page.locator('.space-arrival').getAttribute('aria-hidden'), 'true')
-  assert.equal(await page.locator('#root .space-arrival').count(), 0)
-  assert.ok(active.samples.filter((frame) => frame.visible).every((frame) => frame.pointerEvents === 'none'))
-  // Observe the exact deadline without GPU screenshot/readback. Visual capture is separate.
-  await page.waitForFunction(() => window.__spaceRefresh.firstHidden !== null, null, { timeout: 2000 })
-  const done = await snapshot(page)
-  assert.ok(done.firstHidden < 2000, `Visible completion ${done.firstHidden}ms exceeds navigation-relative 2s`)
-  await waitAt(page, 3000)
-  assert.equal(await hidden(page), true)
-  const final = await snapshot(page)
-  assert.ok(final.samples.filter((frame) => frame.t >= done.firstHidden).every((frame) => !frame.visible), 'Intro reappeared after completion')
-  note('visible startup completes within 2s and remains hidden at 3s', { firstVisibleMs: done.firstVisible, firstHiddenMs: done.firstHidden, visualDurationMs: done.firstHidden - done.firstVisible })
-  await shot('complete')
-}
-async function skipped(page, note, shot) {
-  await waitAt(page, 3000)
-  assert.equal(await hidden(page), true)
-  const state = await snapshot(page)
-  assert.equal(state.firstVisible, null, 'Ineligible intro was visible')
-  note('intro never shown for this eligibility/failure condition', { samples: state.samples.length, firstVisible: state.firstVisible })
-  await shot('skipped')
-}
 // Solid CSS contrast only. Every sample stores caveats rather than pretending a canvas is a solid ancestor.
 async function contrast(page, selectors) {
   return page.evaluate((selectors) => {
@@ -244,27 +187,19 @@ async function contrast(page, selectors) {
   }, selectors)
 }
 try {
-  for (const width of [1440, 390, 320]) await test('startup-' + width, { viewport: { width, height: width === 1440 ? 900 : 844 }, hasTouch: width < 700, isMobile: width < 700 }, completed)
-  for (const [name, options, path, seed] of [
-    ['reduced', { reducedMotion: 'reduce' }, '/', {}], ['paused', {}, '/', { paused: true }],
-    ['hash', {}, '/#projects', {}], ['standalone', {}, '/about/', {}], ['animation-disabled', {}, '/', { animationOff: true }]
-  ]) await test(name, options, skipped, undefined, path, seed)
   await test('no-js', { javaScriptEnabled: false }, async (page, note, shot) => {
     await page.waitForLoadState('domcontentloaded')
-    assert.equal(await hidden(page), true)
-    await page.locator('.menu-fallback summary').click()
-    await page.locator('.static-section-nav a[href="/#projects"]').click()
+    await page.locator('.desktop-section-nav a[href="/#projects"]').click()
     assert.equal(new URL(page.url()).hash, '#projects')
-    note('no-JS intro hidden and actual native section link works', { hash: new URL(page.url()).hash })
+    note('native section link works without JavaScript', { hash: new URL(page.url()).hash })
     await shot('native-links')
   })
   await test('entry-blocked', {}, async (page, note, shot, result) => {
-    await completed(page, note, shot)
+    await page.waitForLoadState('load')
     assert.ok(result.observations.find((entry) => entry.requirement === 'failure simulation')?.evidence.count > 0, 'Need observed blocked modules')
-    await page.locator('.menu-fallback summary').click()
-    await page.locator('.static-section-nav a[href="/#projects"]').click()
+    await page.locator('.desktop-section-nav a[href="/#projects"]').click()
     assert.equal(new URL(page.url()).hash, '#projects')
-    note('entry modules blocked, CSS expires independently and static native links work', true)
+    note('entry modules blocked, static native links work', true)
   }, async (page, context, note) => {
     const evidence = { kind: 'all first-party module scripts blocked', count: 0 }
     note('failure simulation', evidence)
@@ -273,40 +208,7 @@ try {
       return route.continue()
     })
   })
-  await test('css-slow', {}, async (page, note, shot) => {
-    await waitAt(page, 3400)
-    const state = await snapshot(page)
-    assert.ok(state.samples.some((frame) => frame.t >= 2200 && frame.present), 'Need intro observations after delayed CSS release')
-    assert.ok(state.samples.filter((frame) => frame.t >= 2000).every((frame) => !frame.visible), 'Intro appeared after deadline')
-    assert.equal(await hidden(page), true)
-    note('CSS delayed 2300ms, no late intro beyond navigation deadline', { firstVisible: state.firstVisible, lastFrame: state.samples.at(-1) })
-    await shot('deadline')
-  }, async (page, context) => { await context.route('**/*', async (route) => { if (route.request().resourceType() === 'stylesheet' && new URL(route.request().url()).origin === new URL(url).origin) await new Promise((done) => setTimeout(done, 2300)); await route.continue() }) })
-  for (const touch of [false, true]) await test(touch ? 'touch-input' : 'pointer-input', touch ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {}, async (page, note, shot) => {
-    await page.waitForFunction(() => window.__spaceRefresh.firstVisible !== null, null, { timeout: 2000 })
-    await opener(page).waitFor()
-    await opener(page)[touch ? 'tap' : 'click']({ timeout: 1000 })
-    await page.waitForFunction(() => document.querySelector('#navigation-drawer').matches(':modal'))
-    const state = await snapshot(page), input = state.events.find((event) => event.type === 'pointerdown')
-    assert.equal(input?.arrivalVisible, true, 'Real input must occur while intro is visible, not after waiting it out')
-    assert.equal(await hidden(page), true)
-    note('actual unforced menu input during visible intro dismisses it and opens native modal', input)
-    await shot('modal')
-  })
-  await test('keyboard-input', {}, async (page, note, shot) => {
-    await page.waitForFunction(() => window.__spaceRefresh.firstVisible !== null, null, { timeout: 2000 })
-    await page.keyboard.press('Tab')
-    const state = await snapshot(page)
-    assert.equal(state.events.find((event) => event.type === 'keydown')?.arrivalVisible, true)
-    await opener(page).focus()
-    await page.keyboard.press('Enter')
-    await page.waitForFunction(() => document.querySelector('#navigation-drawer').matches(':modal'))
-    assert.equal(await hidden(page), true)
-    note('actual key input dismisses visible intro and keyboard menu remains usable', state.events)
-    await shot('modal')
-  })
   await test('pause-resume-history', {}, async (page, note, shot) => {
-    await completed(page, note, shot)
     // History acceptance exercises an already-ready renderer. The separate
     // pause-during-noise-load case below covers disposal while a fetch is pending.
     await page.locator('.black-hole[data-ready="true"]').waitFor({ timeout: 20000 })
@@ -323,9 +225,8 @@ try {
     await page.evaluate(() => history.back())
     await page.waitForFunction(() => location.hash === '')
     assert.equal((await snapshot(page)).documentId, token)
-    assert.equal(await hidden(page), true)
-    note('pause/resume and same-document history do not rearm intro', { documentId: token, arrivalAttribute: await page.locator('html').getAttribute('data-arrival') })
-    await shot('no-rerun')
+    note('pause/resume and section history retain the document', { documentId: token })
+    await shot('history')
   })
   await test('pause-during-noise-load', {}, async (page, note, shot, result) => {
     await page.waitForFunction(() => window.__rendererFetches?.some((entry) => entry.path === '/black-hole/noise_texture.png' && entry.outcome === 'pending' && entry.signalId > 0), null, { timeout: 20000 })
@@ -371,7 +272,6 @@ try {
     assert.equal(resumed.abortedAt, null)
     assert.equal(resumed.outcome, 'fulfilled')
     assert.equal((await snapshot(page)).documentId, token)
-    assert.equal(await hidden(page), true)
     note('exact pending renderer fetch cancelled by actual pause; distinct generation resumes to readiness', { initial, cancelled, resumed, resumeStartedAt, proof: result.rendererAbortProof, documentId: token })
     await shot('resumed')
   }, async (page, context, note, result) => {
@@ -411,14 +311,12 @@ try {
     await page.locator('.site-footer .wordmark').click()
     await page.waitForFunction(() => location.pathname === '/' && document.querySelector('#hero'))
     assert.equal((await snapshot(page)).documentId, token, 'Actual home link must retain the React document')
-    assert.equal((await snapshot(page)).firstVisible, null, 'Client navigation armed a new intro')
-    assert.equal(await hidden(page), true)
-    note('actual standalone footer Home link retains the document without intro replay', { documentId: token })
-    await shot('no-rerun')
+    note('actual standalone footer Home link retains the document', { documentId: token })
+    await shot('history')
   }, undefined, '/about/')
   await test('contrast', { reducedMotion: 'reduce' }, async (page, note, shot) => {
     await opener(page).waitFor()
-    const content = await contrast(page, ['.hero-description', '.hero-copy .eyebrow', '.hero-aside p', '.button-primary', 'article p', 'article h3'])
+    const content = await contrast(page, ['.hero-description', '.hero-copy .eyebrow', '.button-primary', 'article p', 'article h3'])
     await opener(page).click()
     await page.waitForFunction(() => document.querySelector('#navigation-drawer').matches(':modal'))
     const navigation = await contrast(page, ['#navigation-title', '#primary-navigation a span:nth-child(2)', '.drawer-footer p'])
@@ -482,12 +380,6 @@ try {
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: true })
     if (throttled) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 4000000 / 8, uploadThroughput: 4000000 / 8, connectionType: 'cellular4g' })
   })
-  if (argv.includes('--arrival-visual')) await test('arrival-visual-only', {}, async (page, note, shot, result) => {
-    result.measurementRole = 'untimed-visual-only'
-    await page.waitForFunction(() => window.__spaceRefresh.firstVisible !== null, null, { timeout: 5000 })
-    note('Independent intro screenshot, excluded from startup and paint timing claims', { timedAcceptance: false })
-    await shot('arrival')
-  })
   if (argv.includes('--bfcache')) {
     const alternate = await chromium.launch({ ...launch, ignoreDefaultArgs: ['--disable-back-forward-cache'] })
     const context = await alternate.newContext(), page = await context.newPage()
@@ -496,20 +388,18 @@ try {
     let restored = false
     try {
       await page.addInitScript(instrument)
-      await page.goto(url, { waitUntil: 'commit' })
-      await page.waitForFunction(() => window.__spaceRefresh.firstVisible !== null, null, { timeout: 2000 })
+      await page.goto(url, { waitUntil: 'domcontentloaded' })
+      await opener(page).waitFor()
       const token = (await snapshot(page)).documentId
       await page.goto(new URL('/about/', url).href, { waitUntil: 'domcontentloaded' })
       await page.evaluate(() => history.back())
       await page.waitForFunction((token) => window.__spaceRefresh?.documentId === token && window.__spaceRefresh.events.some((event) => event.type === 'pageshow' && event.persisted === true), token, { timeout: 6000 })
       restored = true
       const evidence = await snapshot(page)
-      assert.ok(evidence.events.some((event) => event.type === 'pagehide' && event.arrivalVisible), 'Need an actual leave while intro is active')
-      assert.equal(await hidden(page), true)
       const screenshot = join(output, 'actual-bfcache-restored.png')
       await page.screenshot({ path: screenshot })
       result.outcome = 'PASS'
-      result.observations.push({ requirement: 'actual early-leave BFCache restore does not replay intro', evidence, screenshot })
+      result.observations.push({ requirement: 'original document restored from BFCache', evidence, screenshot })
     } catch (error) {
       result.reason = error.message
       if (restored) { result.outcome = 'FAIL'; failures++ }

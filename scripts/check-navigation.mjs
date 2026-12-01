@@ -163,7 +163,8 @@ try {
   for (const height of [844, 320]) await test('no-js-' + height, { javaScriptEnabled: false, viewport: { width: 320, height } }, async (page) => {
     const summary = page.locator('.menu-fallback summary')
     await summary.click()
-    assert.equal(await page.locator('.static-section-nav a').count(), 6)
+    assert.deepEqual(await page.locator('.static-section-nav a').evaluateAll((links) => links.map((link) => link.hash)),
+      ['#projects', '#skills', '#experience', '#about', '#contact'])
     assert.equal(await summary.locator('.monogram').count(), 1)
     const panel = await page.locator('.static-section-nav').boundingBox()
     assert.ok(panel.y >= 0 && panel.y + panel.height <= height)

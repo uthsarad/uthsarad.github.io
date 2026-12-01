@@ -13,32 +13,23 @@ const template = await readFile(new URL('dist/index.html', root), 'utf8')
 const manifest = JSON.parse(
   await readFile(new URL('dist/.vite/manifest.json', root), 'utf8'),
 )
-const pageChunks = {
-  '/': 'src/sections/Home.tsx',
-  '/projects/': 'src/sections/Showcase.tsx',
-  '/coursework/': 'src/sections/Showcase.tsx',
-  '/about/': 'src/sections/About.tsx',
-  '/contact/': 'src/sections/Contact.tsx',
-}
 function preloadPage(entry) {
-  const files = new Set()
+  const scripts = new Set()
+  const styles = new Set()
   const visit = (key) => {
     const chunk = manifest[key]
-    if (!chunk || files.has(chunk.file)) return
-    files.add(chunk.file)
+    if (!chunk) throw new Error(`Missing production manifest entry: ${key}`)
+    if (scripts.has(chunk.file)) return
+    scripts.add(chunk.file)
     for (const dependency of chunk.imports ?? []) visit(dependency)
+    for (const css of chunk.css ?? []) styles.add(css)
   }
   visit(entry)
-  return [...files]
-    .filter(
-      (file) =>
-        !template.includes(`href="/${file}"`) &&
-        !template.includes(`src="/${file}"`),
-    )
-    .map(
-      (file) => `    <link rel="modulepreload" crossorigin href="/${file}" />`,
-    )
-    .join('\n')
+  // A prerendered route needs its own CSS before hydration, including without JS.
+  const link = (rel, file) => `    <link rel="${rel}" crossorigin href="/${file}" />`
+  const missing = (file) => !template.includes(`href="/${file}"`) && !template.includes(`src="/${file}"`)
+  return [...[...styles].filter(missing).map((f) => link('stylesheet', f)),
+    ...[...scripts].filter(missing).map((f) => link('modulepreload', f))].join('\n')
 }
 const origin = 'https://uthsarad.github.io'
 const escapeHtml = (value) =>
@@ -54,6 +45,10 @@ for (const page of Object.values(pages)) {
   const metadata = {
     description: page.description,
     'og:title': page.title,
+    'og:type': page.component === 'Study' ? 'article' : 'website',
+    'og:image': origin + page.image,
+    'og:image:alt': page.component === 'Study' ? page.title : 'Uthsara Dahanaike, personal portfolio',
+    'twitter:image': origin + page.image,
     'og:description': page.description,
     'og:url': url,
     'twitter:title': page.title,
@@ -81,7 +76,7 @@ for (const page of Object.values(pages)) {
   // lazy-import waterfall on direct visits without downloading every page.
   html = html.replace(
     '</head>',
-    preloadPage(pageChunks[page.href]) + '\n  </head>',
+    preloadPage(`src/sections/${page.component}.tsx`) + '\n  </head>',
   )
   const directory = new URL('dist' + page.href, root)
   await mkdir(directory, { recursive: true })

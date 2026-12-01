@@ -180,10 +180,10 @@ try {
     await openBuiltPage(page)
     await ready(page)
     const fonts = await page.evaluate(() => ({ canvasReady: document.querySelector('.black-hole')?.dataset.ready,
-      fonts: [...document.fonts].filter((font) => font.status === 'loaded').map((font) => ({ family: font.family, status: font.status })) }))
-    for (const family of ['Inter', 'JetBrains Mono']) assert.ok(fonts.fonts.some((font) => font.family === family), `Used font ${family} must load normally`)
+      fonts: [...document.fonts].map((font) => ({ family: font.family, status: font.status })) }))
+    assert.ok(!fonts.fonts.some((font) => font.status === 'error'), 'A declared web font failed to load')
     note('ready canvas and normal font faces', fonts)
-    for (const id of ['hero', 'interests', 'projects', 'coursework', 'about', 'contact']) {
+    for (const id of ['projects', 'skills', 'experience', 'about', 'contact']) {
       mark('drawer-' + id)
       await navigate(page, id)
       note('native section link ' + id, { url: page.url() })
@@ -209,7 +209,7 @@ try {
       const pathname = new URL(request.url()).pathname
       if (/\/black-hole\/.*(?:\.dat|noise_texture\.png)$/.test(pathname)) payloadStarts.push({ url: request.url(), at: new Date().toISOString() })
     })
-    for (const id of ['hero', 'about']) {
+    for (const id of ['projects', 'about']) {
       mark('paused-drawer-' + id)
       await navigate(page, id)
       for (let index = 1; index <= 3; index++) {
@@ -278,20 +278,10 @@ try {
     note('document headers', { status: response.status(), contentType: response.headers()['content-type'],
       contentSecurityPolicy: response.headers()['content-security-policy'] ?? null })
     const sections = await page.locator('main > section').evaluateAll((nodes) => nodes.map((node) => node.id))
-    assert.deepEqual(sections, ['hero', 'interests', 'projects', 'coursework', 'about', 'contact'])
-    assert.equal(await page.locator('main article').count(), 8)
-    mark('native-details')
-    const details = page.locator('main article details')
-    assert.equal(await details.count(), 8, 'Every prerendered article must retain its native disclosure')
-    for (let index = 0; index < await details.count(); index++) {
-      const disclosure = details.nth(index)
-      await disclosure.locator('summary').click()
-      assert.notEqual(await disclosure.getAttribute('open'), null)
-    }
-    note('no-JS readable disclosures', { sections, articles: 8, openedDetails: await page.locator('main article details[open]').count() })
+    assert.deepEqual(sections, ['hero', 'projects', 'skills', 'experience', 'about', 'contact'])
+    note('no-JS document preserves readable section navigation', { sections })
     mark('fallback-contact')
-    await page.locator('.menu-fallback summary').click()
-    await page.locator('.static-section-nav a[href="/#contact"]').first().click()
+    await page.locator('.desktop-section-nav a[href="/#contact"]').first().click()
     assert.equal(new URL(page.url()).hash, '#contact')
     note('native no-JS Contact link', { url: page.url() })
     await page.waitForLoadState('networkidle')

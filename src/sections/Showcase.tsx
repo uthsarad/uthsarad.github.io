@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { projects, coursework, type Project, type ProjectLifecycle } from '@/data/projects'
 import { projectDetails } from '@/data/project-details'
+import { studyLinks } from '@/data/sections'
 import { Icon } from '@/components/ui/Icon'
 import { ProjectArtwork } from '@/components/ui/ProjectArtwork'
 import { SpotlightCard } from '@/components/ui/reactbits/SpotlightCard'
@@ -233,6 +234,7 @@ export function Showcase({
                       ))}
                     </ul>
                     <div className="project-links">
+                      {studyLinks[project.id] && <a className="text-link" href={studyLinks[project.id]}>Read case study<span className="sr-only">: {project.title}</span></a>}
                       {project.url ? (
                         <a
                           className="text-link"
