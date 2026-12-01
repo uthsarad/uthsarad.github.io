@@ -59,8 +59,8 @@ export default function App({
   }, [])
 
   useEffect(() => {
-    document.title = `${page ? scene.label : 'Page not found'} | ${profile.name}`
-  }, [page, scene.label])
+    document.title = page ? pages[page].title : `Page not found | ${profile.name}`
+  }, [page])
 
   useEffect(() => {
     document

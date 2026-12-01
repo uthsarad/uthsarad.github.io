@@ -5,7 +5,11 @@ const loadHome = () => import('../sections/Home')
 const loadShowcase = () => import('../sections/Showcase')
 const loadAbout = () => import('../sections/About')
 const loadContact = () => import('../sections/Contact')
+const loadStudy = () => import('../sections/Study')
+const loadWriting = () => import('../sections/Writing')
 const loaders = {
+  megis: loadStudy, forensics: loadStudy, neos: loadStudy,
+  boundaries: loadStudy, lookup: loadStudy, writing: loadWriting,
   home: loadHome,
   projects: loadShowcase,
   coursework: loadShowcase,
@@ -19,6 +23,9 @@ const Showcase = lazy(() =>
 )
 const About = lazy(() => loadAbout().then((m) => ({ default: m.About })))
 const Contact = lazy(() => loadContact().then((m) => ({ default: m.Contact })))
+
+const Study = lazy(() => loadStudy().then((m) => ({ default: m.Study })))
+const Writing = lazy(() => loadWriting().then((m) => ({ default: m.Writing })))
 
 class PageBoundary extends Component<
   { children: ReactNode },
@@ -73,6 +80,8 @@ export const PageContent = memo(function PageContent({
         )}
         {page === 'about' && <About motionEnabled={motionEnabled} />}
         {page === 'contact' && <Contact />}
+        {page === 'writing' && <Writing />}
+        {(page === 'megis' || page === 'neos' || page === 'forensics' || page === 'boundaries' || page === 'lookup') && <Study id={page} />}
         {!page && (
           <section className="section container not-found">
             <p className="eyebrow section-index">404 / OFF THE MAP</p>
