@@ -4,76 +4,87 @@
     "href": "/",
     "title": "Uthsara Dahanaike | Cybersecurity and Geospatial Python",
     "description": "Explore the work of Uthsara Dahanaike, a cybersecurity undergraduate in Colombo: Python geospatial tools, digital forensics coursework, and Linux systems.",
-    "component": "Home"
+    "component": "Home",
+    "image": "/og-card.png"
   },
   "projects": {
     "label": "Projects",
     "href": "/projects/",
     "title": "Projects | Uthsara Dahanaike",
     "description": "Independent projects by Uthsara Dahanaike: Linux systems, Rust desktop applications, geospatial analysis, and developer tools.",
-    "component": "Showcase"
+    "component": "Showcase",
+    "image": "/og-card.png"
   },
   "coursework": {
     "label": "Coursework",
     "href": "/coursework/",
     "title": "Coursework | Uthsara Dahanaike",
     "description": "Academic work in digital forensics, AI model evaluation, and distributed systems by Uthsara Dahanaike.",
-    "component": "Showcase"
+    "component": "Showcase",
+    "image": "/og-card.png"
   },
   "about": {
     "label": "About",
     "href": "/about/",
     "title": "About | Uthsara Dahanaike",
     "description": "Education, experience, and contributions to GeoSpine and Visora by Uthsara Dahanaike, a cybersecurity undergraduate and data science intern.",
-    "component": "About"
+    "component": "About",
+    "image": "/og-card.png"
   },
   "contact": {
     "label": "Contact",
     "href": "/contact/",
     "title": "Contact | Uthsara Dahanaike",
     "description": "Get in touch with Uthsara Dahanaike about internships, collaborations, and projects in cybersecurity, data science, AI, and systems.",
-    "component": "Contact"
+    "component": "Contact",
+    "image": "/og-card.png"
   },
   "megis": {
     "label": "mEgis geofences",
     "href": "/projects/megis/",
     "title": "mEgis geofences | Uthsara Dahanaike",
     "description": "Explore how to reason about GPS samples and geofence crossings using a synthetic route and an explicit boundary rule.",
-    "component": "Study"
+    "component": "Study",
+    "image": "/social/megis.png"
   },
   "forensics": {
     "label": "Forensic timeline",
     "href": "/coursework/forensics/",
     "title": "Forensic timeline | Uthsara Dahanaike",
     "description": "Read a defensive digital forensics study distinguishing recorded events from inferences in a fictional timeline.",
-    "component": "Study"
+    "component": "Study",
+    "image": "/social/forensics.png"
   },
   "neos": {
     "label": "NeOS configuration",
     "href": "/projects/neos/",
     "title": "NeOS configuration | Uthsara Dahanaike",
     "description": "Inspect the design of an Arch Linux desktop project and the limits of what its configuration demonstrates.",
-    "component": "Study"
+    "component": "Study",
+    "image": "/social/neos.png"
   },
   "boundaries": {
     "label": "Geofence boundaries",
     "href": "/writing/geofence-boundaries/",
     "title": "Geofence boundaries | Uthsara Dahanaike",
     "description": "A technical note about how boundary rules shape the events reported for the same GPS samples.",
-    "component": "Study"
+    "component": "Study",
+    "image": "/social/boundaries.png"
   },
   "lookup": {
     "label": "Renderer lookup tables",
     "href": "/writing/lookup-tables/",
     "title": "Renderer lookup tables | Uthsara Dahanaike",
     "description": "A technical note on reducing lookup-table storage for the portfolio renderer and checking the trade-offs.",
-    "component": "Study"
+    "component": "Study",
+    "image": "/social/lookup.png"
   },
   "writing": {
     "label": "Technical notes",
     "href": "/writing/",
     "title": "Technical notes | Uthsara Dahanaike",
     "description": "Two short engineering notes about interpreting geofence boundaries and reducing the cost of a WebGL renderer.",
-    "component": "Writing"
+    "component": "Writing",
+    "image": "/og-card.png"
   }
 }

@@ -45,6 +45,10 @@ for (const page of Object.values(pages)) {
   const metadata = {
     description: page.description,
     'og:title': page.title,
+    'og:type': page.component === 'Study' ? 'article' : 'website',
+    'og:image': origin + page.image,
+    'og:image:alt': page.component === 'Study' ? page.title : 'Uthsara Dahanaike, personal portfolio',
+    'twitter:image': origin + page.image,
     'og:description': page.description,
     'og:url': url,
     'twitter:title': page.title,
