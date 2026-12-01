@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Icon } from './Icon'
 import { ResumeButton } from './ResumeButton'
-import { sectionEntries, type SectionId } from '@/data/sections'
+import { primarySections, sectionEntries, type SectionId } from '@/data/sections'
 
 export function Navigation({
   section,
@@ -50,7 +50,7 @@ export function Navigation({
   const brand = <span className="monogram" aria-hidden="true">u<span>.</span></span>
 
   function links() {
-    return sectionEntries.map((item) => (
+    return primarySections.map((item) => (
       <a
         key={item.id}
         href={'/#' + item.id}
@@ -102,6 +102,7 @@ export function Navigation({
         </summary>
         <nav className="static-section-nav" aria-label="Portfolio sections">{links()}</nav>
       </details>
+      <nav className="desktop-section-nav" aria-label="Portfolio sections">{links()}</nav>
       <div className="side-reading" aria-hidden="true">
         <span className="side-number">{active?.number ?? '01'}</span>
         <span className="side-progress-track">
@@ -160,7 +161,7 @@ export function Navigation({
               <button
                 type="button"
                 className="motion-switch drawer-motion-toggle"
-                aria-pressed={motionEnabled}
+                role="switch"
                 aria-checked={motionEnabled}
                 disabled={motionLocked}
                 onClick={onToggleMotion}
@@ -176,7 +177,7 @@ export function Navigation({
                 <span>{motionEnabled ? 'Pause motion' : 'Enable motion'}</span>
               </button>
             </div>
-            <p>Cybersecurity, data science + AI.<br />A little about what I build.</p>
+            <p>Selected projects, applied skills, and the work behind them.</p>
           </div>
         </div>
       </dialog>

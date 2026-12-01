@@ -25,7 +25,7 @@ export function Contact({ embedded = false }: { embedded?: boolean }) {
           </TopicTitle>
         </Heading>
         <p className="contact-description">
-          Open to internships and collaborations.
+          For internships or collaborations, email me or send a message on LinkedIn.
         </p>
         <a className="email-link" href={'mailto:' + profile.email}>
           {profile.email}
