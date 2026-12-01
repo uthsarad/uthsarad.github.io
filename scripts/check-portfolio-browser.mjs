@@ -50,7 +50,16 @@ const median = (values) => {
 }
 const mobile = { viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
 const desktop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }
-const webglAsset = /\/(?:voyage|webgl|model)-[^/]+\.js(?:\?|$)/
+const webglAsset = /(?:\/(?:voyage|webgl|model)-[^/]+\.js|\.dat)(?:[?#]|$)/i
+const profile = { latency: 150, downloadThroughput: 1_600_000 / 8, uploadThroughput: 750_000 / 8, offline: false }
+async function throttle(context, page) {
+  const cdp = await context.newCDPSession(page)
+  await cdp.send('Network.enable')
+  await cdp.send('Network.emulateNetworkConditions', profile)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+}
+assert.ok(Number.isInteger(coldVisits) && coldVisits > 0)
+const baseline = argv.includes('--baseline')
 
 const { chromium } = await loadPlaywright()
 const browser = await chromium.launch({
@@ -59,28 +68,47 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
 await mkdir(output, { recursive: true })
-const report = { baseUrl, startedAt: new Date().toISOString(), coldVisits, routes: {}, checks: [], limitations: [] }
+const report = { baseUrl, baseline, profile: { ...profile, cpuSlowdown: 4 }, startedAt: new Date().toISOString(), coldVisits, routes: {}, checks: [], limitations: [] }
 
 async function routeMetrics(route) {
   const runs = []
   for (let visit = 1; visit <= coldVisits; visit++) {
     const context = await browser.newContext(mobile)
     const page = await context.newPage()
+    await throttle(context, page)
+    await page.addInitScript(() => {
+      const observations = window.vitals = { lcp: null, cls: null }
+      let first = -Infinity, last = -Infinity, value = 0
+      for (const type of ['largest-contentful-paint', 'layout-shift']) {
+        if (!PerformanceObserver.supportedEntryTypes.includes(type)) continue
+        if (type === 'layout-shift') observations.cls = 0
+        const observer = new PerformanceObserver(list => {
+          for (const entry of list.getEntries()) {
+            if (type === 'largest-contentful-paint') observations.lcp = entry.startTime
+            else if (!entry.hadRecentInput) {
+              if (entry.startTime - first >= 5000 || entry.startTime - last >= 1000) { first = entry.startTime; value = 0 }
+              last = entry.startTime; value += entry.value
+              observations.cls = Math.max(observations.cls, value)
+            }
+          }
+        })
+        observer.observe({ type, buffered: true })
+      }
+    })
     const webgl = []
     page.on('request', (request) => { if (webglAsset.test(request.url())) webgl.push({ url: request.url(), at: Date.now() }) })
     const started = Date.now()
     await page.goto(baseUrl + route, { waitUntil: 'domcontentloaded', timeout: 45000 })
     await page.waitForTimeout(3500)
-    const metrics = await page.evaluate(() => {
-      const lcp = performance.getEntriesByType('largest-contentful-paint').at(-1)?.startTime ?? null
-      const cls = performance.getEntriesByType('layout-shift').filter((entry) => !entry.hadRecentInput).reduce((sum, entry) => sum + entry.value, 0)
-      return { lcp, cls, resources: performance.getEntriesByType('resource').map((entry) => entry.name) }
-    })
+    await page.waitForFunction(() => window.vitals.lcp !== null)
+    const metrics = await page.evaluate(() => window.vitals)
+    assert.ok(Number.isFinite(metrics.cls))
     runs.push({ visit, lcpMs: metrics.lcp, cls: metrics.cls, webglRequests: webgl.map(({ url, at }) => ({ url, delayMs: at - started })) })
     await context.close()
   }
   const context = await browser.newContext(mobile)
   const page = await context.newPage()
+  await throttle(context, page)
   await page.goto(baseUrl + route, { waitUntil: 'networkidle', timeout: 45000 })
   const warmStarted = Date.now()
   await page.reload({ waitUntil: 'networkidle', timeout: 45000 })
@@ -96,16 +124,14 @@ async function check(name, fn) {
 
 try {
   const routes = ['/']
-  const routeProbe = await browser.newPage()
-  const study = await routeProbe.goto(baseUrl + '/projects/megis/', { waitUntil: 'domcontentloaded', timeout: 45000 }).then((response) => response?.ok()).catch(() => false)
-  await routeProbe.close()
+  const study = !baseline
   if (study) routes.push('/projects/megis/')
   for (const route of routes) report.routes[route] = await routeMetrics(route)
 
   await check('mobile keyboard navigation', async () => {
     const context = await browser.newContext(mobile); const page = await context.newPage()
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
-    const opener = page.getByRole('button', { name: 'Open navigation', exact: true })
+    const opener = page.locator('button[aria-controls="navigation-drawer"]').and(page.getByRole('button', { name: 'Open navigation', exact: true }))
     await opener.focus(); await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.querySelector('#navigation-drawer')?.matches(':modal'))
     await page.keyboard.press('Escape')
@@ -115,15 +141,16 @@ try {
   await check('desktop keyboard navigation', async () => {
     const context = await browser.newContext(desktop); const page = await context.newPage()
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
-    const opener = page.getByRole('button', { name: 'Open navigation', exact: true })
+    const opener = page.locator('button[aria-controls="navigation-drawer"]').and(page.getByRole('button', { name: 'Open navigation', exact: true }))
     await opener.focus(); await page.keyboard.press('Enter')
     await page.waitForFunction(() => document.querySelector('#navigation-drawer')?.matches(':modal'))
     await page.keyboard.press('Escape'); await context.close()
   })
-  await check('no-JS direct project journey and history', async () => {
+  if (study) await check('no-JS direct project journey and history', async () => {
     const context = await browser.newContext({ ...mobile, javaScriptEnabled: false }); const page = await context.newPage()
     await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
-    await page.goto(baseUrl + '/projects/megis/', { waitUntil: 'domcontentloaded' })
+    await page.locator('a[href="/projects/megis/"]').first().click()
+    assert.match(await page.locator('h1').innerText(), /megis/i)
     assert.match(new URL(page.url()).pathname, /\/projects\/megis\/?$/)
     await page.goBack(); assert.equal(new URL(page.url()).pathname, '/')
     await context.close()
