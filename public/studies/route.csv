@@ -1,0 +1,10 @@
+scenario,second,x,y,expected
+cross,0,-1,1,
+cross,10,1,1,ENTER
+cross,20,3,1,EXIT
+touch,0,-1,1,
+touch,10,0,1,ENTER
+touch,20,-1,1,EXIT
+still,0,-1,1,
+still,10,-1,1,
+still,20,-1,1,
