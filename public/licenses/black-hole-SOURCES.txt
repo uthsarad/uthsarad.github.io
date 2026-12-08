@@ -29,11 +29,13 @@ public/black-hole/inverse_radius.dat
 public/black-hole/noise_texture.png
 public/previews/black-hole.jpg -> public/black-hole/preview.jpg
 
-Local presentation asset added 2026-10-13:
-public/black-hole/preview-blue.jpg is a 960x600 frame captured from the
-vendored physical renderer with the portfolio's blue-white CSS color filter.
-It contains no upstream demo interface labels and is the active fallback.
-The upstream preview.jpg above is retained for provenance, but not displayed.
+Local presentation assets:
+public/black-hole/preview-blue-{1280,1920,2560}.webp are derived from a
+3200x2000 frame rendered by the local WebGL renderer at distance index 850,
+inclination 0.30 radians, yaw 2*pi - 0.04 radians and time scale 0. The
+portfolio's canvas color filter was baked in before Lanczos downsampling.
+The 960x600 preview-blue.jpg from 2026-10-13 remains the compatibility fallback.
+These images contain no upstream demo interface labels.
 
 No runtime CDN fetches. No replacement or approximated physics tables.
 The renderer preserves Schwarzschild beam tracing, gravitational lensing,

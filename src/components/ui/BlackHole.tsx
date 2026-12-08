@@ -9,6 +9,9 @@ import '@/styles/black-hole.css'
 
 type Renderer = ReturnType<typeof createPhysicalBlackHoleRenderer>
 const assetBase = `${import.meta.env.BASE_URL}black-hole/`
+const previewSrcSet = [1280, 1920, 2560].map((width) => `${assetBase}preview-blue-${width}.webp ${width}w`).join(', ')
+// Match the scene's width in black-hole.css, including the height-based scaling on tall screens.
+const previewSizes = '(max-width: 700px) max(165vw, 150vh), max(125vw, 200vh)'
 
 /** Persistent, decorative Schwarzschild beam tracer. The page scroll flies the observer around the hole. */
 export function BlackHole({ page, scene, enabled }: {
@@ -186,7 +189,10 @@ export function BlackHole({ page, scene, enabled }: {
     <div ref={rootRef} className="black-hole" data-page={page} data-scene={scene}
       data-ready={ready} data-motion={enabled && !reducedMotion && !saveData} aria-hidden="true">
       <div className="black-hole__visual">
-        <img className="black-hole__fallback" src={`${assetBase}preview-blue.jpg`} alt="" decoding="async" />
+        <picture>
+          <source type="image/webp" srcSet={previewSrcSet} sizes={previewSizes} />
+          <img className="black-hole__fallback" src={`${assetBase}preview-blue.jpg`} alt="" decoding="async" />
+        </picture>
         <canvas ref={canvasRef} className="black-hole__canvas" />
       </div>
     </div>

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Section-first acceptance checks. Start a built preview separately, then run
  * node scripts/check-sections.mjs --url http://127.0.0.1:4173
- * Optional --output directory, --headed, --only desktop,mobile,narrow,reduced-motion,no-js,routes,contact-contrast.
+ * Optional --output directory, --headed, --only desktop,mobile,narrow,reduced-motion,no-js,routes,contact-contrast,fallback-mobile,fallback-desktop,fallback-wide.
  * Uses existing Playwright/browser caches only. No installs or server startup.
  * Heavy WebGL rendering and context-loss checks remain in check-space-trip.mjs.
  */
@@ -207,6 +207,31 @@ async function checkContactContrast(page) {
       activeResult.checks.contrast.push({ width, route, ...result })
     }
   }
+}
+async function checkFallbackQuality(page, name, imageWidth, maxBytes) {
+  const requests = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.includes('/black-hole/preview-blue')) requests.push(request.url())
+  })
+  const responsePromise = page.waitForResponse((response) => response.url().endsWith(`/black-hole/preview-blue-${imageWidth}.webp`))
+  await page.goto(`${baseURL}/contact/`)
+  const response = await responsePromise
+  assert.ok(response.ok(), 'Responsive still failed to load')
+  const bytes = (await response.body()).length
+  assert.ok(bytes <= maxBytes, `${name}: fallback exceeds ${maxBytes} bytes (${bytes})`)
+  const state = await page.locator('.black-hole__fallback').evaluate(async (img) => {
+    await img.decode()
+    return { selected: img.currentSrc, sceneWidth: img.clientWidth, ready: img.closest('.black-hole').dataset.ready }
+  })
+  assert.equal(state.selected, response.url())
+  assert.deepEqual(requests, [state.selected], 'Initial load should fetch only the selected still')
+  assert.ok(state.sceneWidth <= imageWidth, `${name}: scene upscales the fallback at DPR 1`)
+  assert.equal(state.ready, 'false', 'Static fallback check must not use the GPU scene')
+  activeResult.checks.fallback = { ...state, bytes }
+  await cleanLayout(page)
+  const path = join(output, `${name}.png`)
+  await page.screenshot({ path, animations: 'disabled' })
+  report.screenshots.push(path)
 }
 async function settledSection(page, id, focus = true) {
   const timeout = 15000
@@ -533,6 +558,14 @@ try {
   for (const [name, width, reduced] of [['desktop', 1440, false], ['mobile', 390, false], ['narrow', 320, false], ['reduced-motion', 1440, true]])
     await run(name, { viewport: { width, height: width < 500 ? 844 : 1000 }, reducedMotion: reduced ? 'reduce' : 'no-preference' }, (page) => checkHome(page, name, reduced))
   await run('contact-contrast', { reducedMotion: 'reduce' }, checkContactContrast)
+  for (const [name, width, height, imageWidth, maxBytes] of [
+    ['fallback-mobile', 390, 844, 1280, 20480],
+    ['fallback-desktop', 1440, 900, 1920, 40960],
+    ['fallback-wide', 1920, 1080, 2560, 61440],
+  ]) {
+    await run(name, { viewport: { width, height }, javaScriptEnabled: false, reducedMotion: 'reduce' },
+      (page) => checkFallbackQuality(page, name, imageWidth, maxBytes))
+  }
   await run('no-js', { javaScriptEnabled: false }, async (page) => {
     await page.goto(baseURL + '/')
     const articleCount = content.projects.length + content.coursework.length
