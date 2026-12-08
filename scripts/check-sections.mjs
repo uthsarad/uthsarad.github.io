@@ -162,17 +162,31 @@ async function checkContactContrast(page) {
     for (const route of ['/#contact', '/contact/']) {
       await page.goto(baseURL + route)
       await page.locator('#contact-title').scrollIntoViewIfNeeded()
+      await page.mouse.move(0, 0)
       await cleanLayout(page)
       // Replace the moving scene with its brightest possible frame. Hide only the
       // measured foreground so Chromium paints the actual CSS backing for sampling.
-      const selector = '#contact :is(#contact-title, .section-index, .contact-description, .email-link, .social-links a)'
+      const selector = '#contact :is(#contact-title, .section-index, .contact-description, .email-link, .social-links a, .button, .resume-note)'
       await page.addStyleTag({ content: `
         .ambient-background { background: white; }
         .black-hole { display: none; }
-        ${selector} { visibility: hidden; }
+        /* Remove the glyphs but preserve the paint beneath them, including button fills. */
+        ${selector} { -webkit-text-fill-color: transparent; text-shadow: none; }
+        #contact .shiny-text { background: none; }
+        #contact svg { visibility: hidden; }
       ` })
       const screenshot = await page.screenshot({ scale: 'css' })
-      const result = await page.evaluate(async ({ image, selector }) => {
+      const email = page.locator('#contact .email-link')
+      const emailColor = await email.evaluate((node) => getComputedStyle(node).color)
+      const sampleScrollY = await page.evaluate(() => scrollY)
+      await email.hover()
+      await email.focus()
+      await page.keyboard.press('Tab')
+      await page.keyboard.press('Tab')
+      const copy = page.getByRole('button', { name: 'Copy email', exact: true })
+      assert.equal(await copy.evaluate((node) => node.matches(':focus-visible')), true, 'Copy email should show keyboard focus')
+      assert.equal(await page.evaluate(() => scrollY), sampleScrollY, 'Contact image and sampled elements must remain aligned')
+      const result = await page.evaluate(async ({ image, selector, emailColor }) => {
         const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${image}`)).blob())
         const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
         context.drawImage(bitmap, 0, 0)
@@ -180,28 +194,49 @@ async function checkContactContrast(page) {
           const s = value / 255
           return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
         }).reduce((sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i], 0)
+        const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+        function minContrast(rect, color) {
+          const x = Math.floor(rect.left), y = Math.floor(rect.top)
+          if (x < 0 || y < 0 || rect.right > bitmap.width || rect.bottom > bitmap.height) {
+            throw new Error(`Contact sample outside screenshot: ${JSON.stringify(rect)}`)
+          }
+          const { data } = context.getImageData(x, y, Math.ceil(rect.right) - x, Math.ceil(rect.bottom) - y)
+          const foreground = luminance(color.match(/[\d.]+/g).map(Number))
+          let min = Infinity
+          for (let i = 0; i < data.length; i += 4) {
+            min = Math.min(min, ratio(foreground, luminance(data.subarray(i, i + 3))))
+          }
+          return min
+        }
         const samples = [...document.querySelectorAll(selector)].map((node) => {
           const range = document.createRange()
           range.selectNodeContents(node)
           const rect = range.getBoundingClientRect()
-          const x = Math.floor(rect.left), y = Math.floor(rect.top)
-          if (x < 0 || y < 0 || rect.right > bitmap.width || rect.bottom > bitmap.height) {
-            throw new Error(`Contact text outside screenshot: ${node.textContent.trim()}`)
-          }
-          const { data } = context.getImageData(x, y, Math.ceil(rect.right) - x, Math.ceil(rect.bottom) - y)
-          const foreground = luminance(getComputedStyle(node).color.match(/[\d.]+/g).map(Number))
-          let min = Infinity
-          for (let i = 0; i < data.length; i += 4) {
-            const background = luminance(data.subarray(i, i + 3))
-            min = Math.min(min, (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05))
-          }
+          const style = getComputedStyle(node)
+          const hovered = minContrast(rect, style.color)
+          const min = node.matches('.email-link') ? Math.min(hovered, minContrast(rect, emailColor)) : hovered
           return { text: node.textContent.trim(), min }
         })
+        // Compare the focused outline with the pixels underneath it in the
+        // unfocused screenshot. Sample the flat portion of the outline on each edge.
+        const focused = document.activeElement
+        const rect = focused.getBoundingClientRect()
+        const outline = getComputedStyle(focused)
+        const offset = parseFloat(outline.outlineOffset)
+        const thickness = parseFloat(outline.outlineWidth)
+        const gap = offset + thickness
+        const focusMin = outline.outlineStyle === 'solid' && thickness >= 2 ? Math.min(...[
+          { left: rect.left + 12, right: rect.right - 12, top: rect.top - gap, bottom: rect.top - offset },
+          { left: rect.left + 12, right: rect.right - 12, top: rect.bottom + offset, bottom: rect.bottom + gap },
+          { left: rect.left - gap, right: rect.left - offset, top: rect.top + 12, bottom: rect.bottom - 12 },
+          { left: rect.right + offset, right: rect.right + gap, top: rect.top + 12, bottom: rect.bottom - 12 },
+        ].map((area) => minContrast(area, outline.outlineColor))) : 0
         const headingY = Math.round(document.querySelector('#contact-title').getBoundingClientRect().top + 8)
-        return { samples, sceneLuminance: luminance(context.getImageData(innerWidth - 30, headingY, 1, 1).data) }
-      }, { image: screenshot.toString('base64'), selector })
-      assert.ok(result.samples.length >= 5, `${width}px ${route}: missing contact copy`)
+        return { samples, focusMin, sceneLuminance: luminance(context.getImageData(innerWidth - 30, headingY, 1, 1).data) }
+      }, { image: screenshot.toString('base64'), selector, emailColor })
+      assert.ok(result.samples.length >= 8, `${width}px ${route}: missing contact copy or action label`)
       for (const { text, min } of result.samples) assert.ok(min >= 4.5, `${width}px ${route}: ${text} contrast is ${min.toFixed(2)}:1`)
+      assert.ok(result.focusMin >= 3, `${width}px ${route}: keyboard focus contrast is ${result.focusMin.toFixed(2)}:1`)
       if (width === 1440) assert.ok(result.sceneLuminance > 0.8, `${route}: scene outside the contact copy has luminance ${result.sceneLuminance.toFixed(2)}`)
       activeResult.checks.contrast ??= []
       activeResult.checks.contrast.push({ width, route, ...result })
