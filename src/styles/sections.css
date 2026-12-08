@@ -115,7 +115,6 @@ html:has(.navigation-drawer[open]) { overflow: hidden; }
 /* One backing protects every contact item while leaving the scene open beside it. */
 .contact-section { overflow-x: clip; }
 .contact-copy {
-  --contact-fade: clamp(24px, 8vw, 112px);
   position: relative;
   isolation: isolate;
   display: flow-root;
@@ -125,11 +124,12 @@ html:has(.navigation-drawer[open]) { overflow: hidden; }
 .contact-copy::before {
   content: '';
   position: absolute;
-  inset: -44px calc(-1 * var(--contact-fade)) -44px -32px;
+  inset: -42px;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--scene-scrim) 24px, var(--scene-scrim) calc(100% - var(--contact-fade) + 8px), transparent);
-  mask-image: linear-gradient(transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  border-radius: 30px;
+  background: #070809f5;
+  filter: blur(22px);
 }
 .section-introduction .body-copy { max-width: 36ch; color: var(--muted); }
 .page-home h2 { font-size: clamp(34px, 4.5vw, 58px); line-height: 1.12; letter-spacing: -0.055em; font-weight: 550; }
