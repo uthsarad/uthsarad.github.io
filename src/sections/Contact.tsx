@@ -18,33 +18,35 @@ export function Contact({ embedded = false }: { embedded?: boolean }) {
       data-scene="contact"
     >
       <div className="container">
-        {embedded && <p className="eyebrow section-index">06 / CONTACT</p>}
-        <Heading id="contact-title">
-          <TopicTitle label="Contact" scene="contact">
-            Get in <ShinyText text="touch." />
-          </TopicTitle>
-        </Heading>
-        <p className="contact-description">
-          Open to internships and collaborations.
-        </p>
-        <a className="email-link" href={'mailto:' + profile.email}>
-          {profile.email}
-          <Icon name="arrow" />
-        </a>
-        <div className="button-row">
-          <a className="button button-primary" href={'mailto:' + profile.email}>
-            Email me <Icon name="mail" width="18" height="18" />
+        <div className="contact-copy">
+          {embedded && <p className="eyebrow section-index">06 / CONTACT</p>}
+          <Heading id="contact-title">
+            <TopicTitle label="Contact" scene="contact">
+              Get in <ShinyText text="touch." />
+            </TopicTitle>
+          </Heading>
+          <p className="contact-description">
+            Open to internships and collaborations.
+          </p>
+          <a className="email-link" href={'mailto:' + profile.email}>
+            {profile.email}
+            <Icon name="arrow" />
           </a>
-          <CopyEmailButton email={profile.email} />
-          <ResumeButton id="contact-resume" />
-        </div>
-        <div className="social-links">
-          <a href={profile.links.github} target="_blank" rel="noreferrer">
-            GitHub <Icon name="arrow" width="17" height="17" />
-          </a>
-          <a href={profile.links.linkedin} target="_blank" rel="noreferrer">
-            LinkedIn <Icon name="arrow" width="17" height="17" />
-          </a>
+          <div className="button-row">
+            <a className="button button-primary" href={'mailto:' + profile.email}>
+              Email me <Icon name="mail" width="18" height="18" />
+            </a>
+            <CopyEmailButton email={profile.email} />
+            <ResumeButton id="contact-resume" />
+          </div>
+          <div className="social-links">
+            <a href={profile.links.github} target="_blank" rel="noreferrer">
+              GitHub <Icon name="arrow" width="17" height="17" />
+            </a>
+            <a href={profile.links.linkedin} target="_blank" rel="noreferrer">
+              LinkedIn <Icon name="arrow" width="17" height="17" />
+            </a>
+          </div>
         </div>
       </div>
     </section>

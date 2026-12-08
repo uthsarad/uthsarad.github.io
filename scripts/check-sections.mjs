@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Section-first acceptance checks. Start a built preview separately, then run
  * node scripts/check-sections.mjs --url http://127.0.0.1:4173
- * Optional --output directory, --headed, --only desktop,mobile,narrow,reduced-motion,no-js,routes.
+ * Optional --output directory, --headed, --only desktop,mobile,narrow,reduced-motion,no-js,routes,contact-contrast.
  * Uses existing Playwright/browser caches only. No installs or server startup.
  * Heavy WebGL rendering and context-loss checks remain in check-space-trip.mjs.
  */
@@ -155,6 +155,58 @@ async function cleanLayout(page) {
   activeResult.layouts.push({ url: page.url(), ...result })
   assert.deepEqual(result.duplicate, [], 'Duplicate document IDs')
   assert.ok(result.overflow <= 1, `Horizontal overflow: ${result.overflow}px`)
+}
+async function checkContactContrast(page) {
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const route of ['/#contact', '/contact/']) {
+      await page.goto(baseURL + route)
+      await page.locator('#contact-title').scrollIntoViewIfNeeded()
+      await cleanLayout(page)
+      // Replace the moving scene with its brightest possible frame. Hide only the
+      // measured foreground so Chromium paints the actual CSS backing for sampling.
+      const selector = '#contact :is(#contact-title, .section-index, .contact-description, .email-link, .social-links a)'
+      await page.addStyleTag({ content: `
+        .ambient-background { background: white; }
+        .black-hole { display: none; }
+        ${selector} { visibility: hidden; }
+      ` })
+      const screenshot = await page.screenshot({ scale: 'css' })
+      const result = await page.evaluate(async ({ image, selector }) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${image}`)).blob())
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+        context.drawImage(bitmap, 0, 0)
+        const luminance = ([r, g, b]) => [r, g, b].map((value) => {
+          const s = value / 255
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+        }).reduce((sum, channel, i) => sum + channel * [0.2126, 0.7152, 0.0722][i], 0)
+        const samples = [...document.querySelectorAll(selector)].map((node) => {
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          const rect = range.getBoundingClientRect()
+          const x = Math.floor(rect.left), y = Math.floor(rect.top)
+          if (x < 0 || y < 0 || rect.right > bitmap.width || rect.bottom > bitmap.height) {
+            throw new Error(`Contact text outside screenshot: ${node.textContent.trim()}`)
+          }
+          const { data } = context.getImageData(x, y, Math.ceil(rect.right) - x, Math.ceil(rect.bottom) - y)
+          const foreground = luminance(getComputedStyle(node).color.match(/[\d.]+/g).map(Number))
+          let min = Infinity
+          for (let i = 0; i < data.length; i += 4) {
+            const background = luminance(data.subarray(i, i + 3))
+            min = Math.min(min, (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05))
+          }
+          return { text: node.textContent.trim(), min }
+        })
+        const headingY = Math.round(document.querySelector('#contact-title').getBoundingClientRect().top + 8)
+        return { samples, sceneLuminance: luminance(context.getImageData(innerWidth - 30, headingY, 1, 1).data) }
+      }, { image: screenshot.toString('base64'), selector })
+      assert.ok(result.samples.length >= 5, `${width}px ${route}: missing contact copy`)
+      for (const { text, min } of result.samples) assert.ok(min >= 4.5, `${width}px ${route}: ${text} contrast is ${min.toFixed(2)}:1`)
+      if (width === 1440) assert.ok(result.sceneLuminance > 0.8, `${route}: scene outside the contact copy has luminance ${result.sceneLuminance.toFixed(2)}`)
+      activeResult.checks.contrast ??= []
+      activeResult.checks.contrast.push({ width, route, ...result })
+    }
+  }
 }
 async function settledSection(page, id, focus = true) {
   const timeout = 15000
@@ -330,7 +382,7 @@ async function checkHome(page, name, reducedMotion) {
   await page.getByRole('button', { name: 'Open navigation', exact: true }).waitFor()
   assert.deepEqual(await page.locator('main > section').evaluateAll((nodes) => nodes.map((node) => node.id)), sections)
   assert.equal(await page.locator('main h1').count(), 1)
-  assert.equal(await page.locator('main article').count(), 8)
+  assert.equal(await page.locator('main article').count(), content.projects.length + content.coursework.length)
   for (const id of sections.slice(1)) assert.ok(await page.locator(`#${id} h2`).count(), `${id} needs h2`)
   const anchors = await page.locator('a[href]').evaluateAll((nodes) => nodes.map((node) => ({ href: node.href, target: node.hash && node.origin === location.origin && node.pathname === location.pathname ? !!document.getElementById(decodeURIComponent(node.hash.slice(1))) : true })))
   assert.deepEqual(anchors.filter((anchor) => !anchor.target), [], 'Local anchors need real targets')
@@ -480,9 +532,11 @@ try {
   Object.assign(report, { modulePath, executablePath, browserVersion: browser.version() })
   for (const [name, width, reduced] of [['desktop', 1440, false], ['mobile', 390, false], ['narrow', 320, false], ['reduced-motion', 1440, true]])
     await run(name, { viewport: { width, height: width < 500 ? 844 : 1000 }, reducedMotion: reduced ? 'reduce' : 'no-preference' }, (page) => checkHome(page, name, reduced))
+  await run('contact-contrast', { reducedMotion: 'reduce' }, checkContactContrast)
   await run('no-js', { javaScriptEnabled: false }, async (page) => {
     await page.goto(baseURL + '/')
-    assert.equal(await page.locator('main article').count(), 8)
+    const articleCount = content.projects.length + content.coursework.length
+    assert.equal(await page.locator('main article').count(), articleCount)
     await page.locator('.menu-fallback summary').click()
     for (const id of sections) {
       const link = page.locator(`.static-section-nav a[href="/#${id}"]`).first()
@@ -491,11 +545,11 @@ try {
       await settledSection(page, id, false)
     }
     await cleanLayout(page)
-    activeResult.checks.nativeNavigation = { anchors: [...sections], prerenderedArticles: 8 }
+    activeResult.checks.nativeNavigation = { anchors: [...sections], prerenderedArticles: articleCount }
     await shot(page, 'no-js')
   })
   await run('routes', {}, async (page) => {
-    for (const [route, count] of [['projects', 5], ['coursework', 3], ['about', 0], ['contact', 0]]) {
+    for (const [route, count] of [['projects', content.projects.length], ['coursework', content.coursework.length], ['about', 0], ['contact', 0]]) {
       await page.goto(`${baseURL}/${route}/`)
       await page.getByRole('button', { name: 'Open navigation', exact: true }).waitFor()
       assert.equal(await page.locator('main h1').count(), 1)
