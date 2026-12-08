@@ -22,6 +22,7 @@ export function CopyEmailButton({
   }, [])
 
   async function copy() {
+    if (status === 'copying') return
     clearTimeout(timer.current)
     setStatus('copying')
     try {
@@ -40,7 +41,7 @@ export function CopyEmailButton({
       <button
         type="button"
         className={className}
-        disabled={status === 'copying'}
+        aria-disabled={status === 'copying' || undefined}
         onClick={copy}
       >
         <Icon
@@ -48,11 +49,9 @@ export function CopyEmailButton({
           width="17"
           height="17"
         />
-        {status === 'copied'
-          ? 'Email copied'
-          : status === 'copying'
-            ? 'Copying…'
-            : 'Copy email'}
+        <span className="copy-label">
+          {status === 'copied' ? 'Email copied' : status === 'copying' ? 'Copying…' : 'Copy email'}
+        </span>
       </button>
       <span
         className={status === 'error' ? 'copy-message' : 'sr-only'}

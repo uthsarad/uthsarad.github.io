@@ -9,7 +9,8 @@ import '@/styles/black-hole.css'
 
 type Renderer = ReturnType<typeof createPhysicalBlackHoleRenderer>
 const assetBase = `${import.meta.env.BASE_URL}black-hole/`
-const previewSrcSet = [1280, 1920, 2560].map((width) => `${assetBase}preview-blue-${width}.webp ${width}w`).join(', ')
+const preview = `${assetBase}preview-blue`
+const previewSrcSet = `${preview}-1280.webp 1280w, ${preview}-1920.webp 1920w, ${preview}-2560.webp 2560w`
 // Match the scene's width in black-hole.css, including the height-based scaling on tall screens.
 const previewSizes = '(max-width: 700px) max(165vw, 150vh), max(125vw, 200vh)'
 
@@ -191,7 +192,7 @@ export function BlackHole({ page, scene, enabled }: {
       <div className="black-hole__visual">
         <picture>
           <source type="image/webp" srcSet={previewSrcSet} sizes={previewSizes} />
-          <img className="black-hole__fallback" src={`${assetBase}preview-blue.jpg`} alt="" decoding="async" />
+          <img className="black-hole__fallback" src={`${preview}.jpg`} alt="" decoding="async" />
         </picture>
         <canvas ref={canvasRef} className="black-hole__canvas" />
       </div>

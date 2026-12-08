@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Section-first acceptance checks. Start a built preview separately, then run
  * node scripts/check-sections.mjs --url http://127.0.0.1:4173
- * Optional --output directory, --headed, --only desktop,mobile,narrow,reduced-motion,no-js,routes,contact-contrast,fallback-mobile,fallback-desktop,fallback-wide.
+ * Optional --output directory, --headed, --only desktop,mobile,narrow,reduced-motion,no-js,routes,contact-contrast,contact-actions,fallback-mobile,fallback-desktop,fallback-wide.
  * Uses existing Playwright/browser caches only. No installs or server startup.
  * Heavy WebGL rendering and context-loss checks remain in check-space-trip.mjs.
  */
@@ -215,7 +215,7 @@ async function checkContactContrast(page) {
           const style = getComputedStyle(node)
           const hovered = minContrast(rect, style.color)
           const min = node.matches('.email-link') ? Math.min(hovered, minContrast(rect, emailColor)) : hovered
-          return { text: node.textContent.trim(), min }
+          return { text: node.innerText.trim(), min }
         })
         // Compare the focused outline with the pixels underneath it in the
         // unfocused screenshot. Sample the flat portion of the outline on each edge.
@@ -243,6 +243,52 @@ async function checkContactContrast(page) {
     }
   }
 }
+async function checkContactActions(page) {
+  await page.addInitScript(() => {
+    window.copyAttempt = { calls: 0 }
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: (text) => {
+        window.copyAttempt.calls++
+        window.copyAttempt.text = text
+        return new Promise((resolve, reject) => {
+          window.copyAttempt.finish = (ok) => ok ? resolve() : reject(new Error('Clipboard denied'))
+        })
+      },
+    } })
+  })
+  for (const [width, route] of [[320, '/#contact'], [390, '/contact/'], [1440, '/#contact']]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(baseURL + route)
+    const contact = page.locator('#contact')
+    const copy = contact.locator('.copy-control button')
+    const email = contact.locator('.email-link')
+    const address = (await email.getAttribute('href')).replace('mailto:', '')
+    const positions = () => contact.locator('.button-row .button').evaluateAll((buttons) =>
+      buttons.map(({ offsetLeft, offsetTop, offsetWidth }) => ({ offsetLeft, offsetTop, offsetWidth })))
+    const idle = await positions()
+    await email.focus()
+    await page.keyboard.press('Tab') // Email me
+    await page.keyboard.press('Tab') // Copy email
+    await page.keyboard.press('Enter')
+    assert.equal(await copy.getAttribute('aria-disabled'), 'true', 'Pending copy should be announced without blurring the button')
+    assert.ok(await copy.evaluate((node) => node === document.activeElement))
+    assert.deepEqual(await positions(), idle, 'Pending copy moved an action')
+    await page.keyboard.press('Enter')
+    assert.equal(await page.evaluate(() => window.copyAttempt.calls), 1, 'Duplicate clipboard write during a pending copy')
+    assert.equal(await page.evaluate(() => window.copyAttempt.text), address)
+    await page.evaluate(() => window.copyAttempt.finish(true))
+    await contact.getByRole('button', { name: 'Email copied', exact: true }).waitFor()
+    assert.deepEqual(await positions(), idle, 'Copy confirmation moved an action')
+    assert.ok(await copy.evaluate((node) => node === document.activeElement && !node.hasAttribute('aria-disabled')))
+    await page.keyboard.press('Enter')
+    await page.evaluate(() => window.copyAttempt.finish(false))
+    const message = contact.getByRole('status')
+    await message.waitFor()
+    assert.match(await message.innerText(), /Select the address above/)
+    assert.ok(await copy.evaluate((node) => node === document.activeElement))
+    await cleanLayout(page)
+  }
+}
 async function checkFallbackQuality(page, name, imageWidth, maxBytes) {
   const requests = []
   page.on('request', (request) => {
@@ -262,6 +308,10 @@ async function checkFallbackQuality(page, name, imageWidth, maxBytes) {
   assert.deepEqual(requests, [state.selected], 'Initial load should fetch only the selected still')
   assert.ok(state.sceneWidth <= imageWidth, `${name}: scene upscales the fallback at DPR 1`)
   assert.equal(state.ready, 'false', 'Static fallback check must not use the GPU scene')
+  assert.equal(await page.getByRole('button', { name: 'Copy email', exact: true }).count(), 0)
+  assert.equal(await page.getByRole('switch', { name: 'Visual animations', exact: true }).count(), 0)
+  assert.ok(await page.locator('#contact a.button-primary[href^="mailto:"]').isVisible())
+  if (content.resume.available) assert.ok(await page.locator('#contact a[download]').isVisible())
   activeResult.checks.fallback = { ...state, bytes }
   await cleanLayout(page)
   const path = join(output, `${name}.png`)
@@ -593,6 +643,7 @@ try {
   for (const [name, width, reduced] of [['desktop', 1440, false], ['mobile', 390, false], ['narrow', 320, false], ['reduced-motion', 1440, true]])
     await run(name, { viewport: { width, height: width < 500 ? 844 : 1000 }, reducedMotion: reduced ? 'reduce' : 'no-preference' }, (page) => checkHome(page, name, reduced))
   await run('contact-contrast', { reducedMotion: 'reduce' }, checkContactContrast)
+  await run('contact-actions', { reducedMotion: 'reduce' }, checkContactActions)
   for (const [name, width, height, imageWidth, maxBytes] of [
     ['fallback-mobile', 390, 844, 1280, 20480],
     ['fallback-desktop', 1440, 900, 1920, 40960],

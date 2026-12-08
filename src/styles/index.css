@@ -934,6 +934,9 @@ details[open] summary svg {
   flex-direction: column;
   max-width: 240px;
 }
+/* Reserve space for the confirmation without moving adjacent actions. */
+.copy-label { min-inline-size: 7em; }
+.copy-control button[aria-disabled='true'] { cursor: progress; }
 .copy-message {
   font-size: 14px;
   color: var(--text);
