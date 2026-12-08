@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Section-first acceptance checks. Start a built preview separately, then run
  * node scripts/check-sections.mjs --url http://127.0.0.1:4173
- * Optional --output directory, --headed, --only desktop,mobile,narrow,reduced-motion,no-js,routes,contact-contrast,contact-actions,fallback-mobile,fallback-desktop,fallback-wide.
+ * Optional --output directory, --headed, --only desktop,mobile,narrow,reduced-motion,no-js,routes,contact-contrast,contact-actions,fallback-mobile,fallback-desktop,fallback-wide,about-dive,about-reduced,about-off,about-no-js.
  * Uses existing Playwright/browser caches only. No installs or server startup.
  * Heavy WebGL rendering and context-loss checks remain in check-space-trip.mjs.
  */
@@ -350,6 +350,65 @@ async function settledSection(page, id, focus = true) {
   }
   throw new Error(`Section settling timed out after ${timeout}ms: expected ${id}, focus=${focus}, state=${JSON.stringify(state)}`)
 }
+async function useStaticScene(page, pauseMotion = false) {
+  // Test navigation with the static scene. WebGL has its own acceptance runner.
+  await page.addInitScript((paused) => {
+    if (navigator.connection) Object.defineProperty(navigator.connection, 'saveData', { value: true })
+    if (paused) localStorage.setItem('portfolio:motion-paused', 'true')
+  }, pauseMotion)
+}
+async function checkAboutRecord(page, mode) {
+  const scripted = mode !== 'native'
+  const animated = mode === 'animated'
+  if (scripted) await useStaticScene(page, mode === 'off')
+  await page.goto(`${baseURL}/#about`)
+  if (scripted) {
+    await page.getByRole('button', { name: 'Open navigation', exact: true }).waitFor()
+    if (!animated) await page.waitForFunction(() => document.documentElement.dataset.motion === 'off')
+    await page.evaluate(() => { window.__sections.canvas = document.querySelector('.black-hole canvas') })
+  }
+  await settledSection(page, 'about', scripted)
+  const entry = page.getByRole('link', { name: 'Read my personal record', exact: true })
+  await entry.focus()
+  const departureY = await page.evaluate(() => scrollY)
+  await page.keyboard.press('Enter')
+  if (animated) {
+    const ring = page.locator('html[data-transit="ingesting"] .horizon-dive')
+    await ring.waitFor({ state: 'attached' })
+    assert.equal(await ring.getAttribute('aria-hidden'), 'true')
+  }
+  await page.waitForURL('**/about/#personal-record')
+  await settledSection(page, 'personal-record', scripted)
+  assert.equal(new URL(page.url()).pathname, '/about/')
+  assert.ok(await page.getByRole('heading', { name: 'Personal record', exact: true }).isVisible())
+  await cleanLayout(page)
+  if (animated || mode === 'reduced') {
+    const path = join(output, `personal-record-${mode}.png`)
+    await page.screenshot({ path, animations: 'disabled' })
+    report.screenshots.push(path)
+  }
+  if (scripted) {
+    const result = await page.evaluate(() => ({
+      phases: window.__sections.phases.filter(Boolean),
+      sameCanvas: !!window.__sections.canvas && window.__sections.canvas === document.querySelector('.black-hole canvas'),
+      clean: !document.querySelector('main[inert], html[data-transit], html[data-transit-dive], .horizon-dive'),
+    }))
+    assert.deepEqual(result, { phases: animated ? ['ingesting', 'swapping', 'emerging'] : [], sameCanvas: true, clean: true })
+    if (animated) {
+      await page.goBack()
+      await page.waitForURL('**/#about')
+      await page.waitForFunction((y) => document.activeElement?.id === 'about' && Math.abs(scrollY - y) <= 2, departureY)
+      await entry.click()
+      await page.locator('.horizon-dive').waitFor({ state: 'attached' })
+      await page.keyboard.press('Escape')
+      await settledSection(page, 'personal-record')
+      assert.deepEqual(await page.evaluate(() => window.__sections.phases.slice(-2)), ['ingesting', null], 'Escape should skip straight to the record')
+    }
+  }
+  await page.getByRole('link', { name: 'Back to About on the home page', exact: true }).click()
+  await page.waitForURL('**/#about')
+  await settledSection(page, 'about', scripted)
+}
 async function menu(page) {
   const trigger = page.getByRole('button', { name: 'Open navigation', exact: true })
   await trigger.click()
@@ -644,6 +703,10 @@ try {
     await run(name, { viewport: { width, height: width < 500 ? 844 : 1000 }, reducedMotion: reduced ? 'reduce' : 'no-preference' }, (page) => checkHome(page, name, reduced))
   await run('contact-contrast', { reducedMotion: 'reduce' }, checkContactContrast)
   await run('contact-actions', { reducedMotion: 'reduce' }, checkContactActions)
+  await run('about-dive', {}, (page) => checkAboutRecord(page, 'animated'))
+  await run('about-reduced', { viewport: { width: 320, height: 844 }, reducedMotion: 'reduce' }, (page) => checkAboutRecord(page, 'reduced'))
+  await run('about-off', { viewport: { width: 390, height: 844 } }, (page) => checkAboutRecord(page, 'off'))
+  await run('about-no-js', { javaScriptEnabled: false }, (page) => checkAboutRecord(page, 'native'))
   for (const [name, width, height, imageWidth, maxBytes] of [
     ['fallback-mobile', 390, 844, 1280, 20480],
     ['fallback-desktop', 1440, 900, 1920, 40960],
@@ -668,6 +731,7 @@ try {
     await shot(page, 'no-js')
   })
   await run('routes', {}, async (page) => {
+    await useStaticScene(page)
     for (const [route, count] of [['projects', content.projects.length], ['coursework', content.coursework.length], ['about', 0], ['contact', 0]]) {
       await page.goto(`${baseURL}/${route}/`)
       await page.getByRole('button', { name: 'Open navigation', exact: true }).waitFor()

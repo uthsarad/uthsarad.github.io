@@ -71,16 +71,15 @@ export default function App({
   useEffect(() => {
     if (!page) return
     const metadata = pages[page]
-    document
-      .querySelector('meta[name="description"]')
-      ?.setAttribute('content', metadata.description)
+    const canonical = 'https://uthsarad.github.io' + metadata.href
     document
       .querySelector('link[rel="canonical"]')
-      ?.setAttribute('href', 'https://uthsarad.github.io' + metadata.href)
+      ?.setAttribute('href', canonical)
     for (const [key, value] of Object.entries({
+      description: metadata.description,
       'og:title': metadata.title,
       'og:description': metadata.description,
-      'og:url': 'https://uthsarad.github.io' + metadata.href,
+      'og:url': canonical,
       'twitter:title': metadata.title,
       'twitter:description': metadata.description,
     })) {

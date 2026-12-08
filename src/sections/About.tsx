@@ -56,6 +56,15 @@ export function About({ motionEnabled, embedded = false }: { motionEnabled: bool
             >
               LinkedIn <Icon name="arrow" width="16" height="16" />
             </a>
+            {embedded && (
+              <a
+                className="button button-secondary about-record-entry"
+                href="/about/#personal-record"
+                data-black-hole-entry
+              >
+                Read my personal record <Icon name="arrow" width="16" height="16" />
+              </a>
+            )}
           </div>
           <div className="background-panel" data-reveal>
             <div className="panel-label">
@@ -105,6 +114,37 @@ export function About({ motionEnabled, embedded = false }: { motionEnabled: bool
             </div>
           </div>
         </div>
+        {!embedded && (
+          <section
+            id="personal-record"
+            className="about-record"
+            tabIndex={-1}
+            aria-labelledby="personal-record-title"
+          >
+            <header>
+              <p className="eyebrow">PROFILE</p>
+              <h2 id="personal-record-title">Personal record</h2>
+              <p className="about-record-name">{profile.name} · Colombo, Sri Lanka</p>
+            </header>
+            <dl>
+              <div>
+                <dt>What I study</dt>
+                <dd>Computer Science at Edith Cowan University, with a major in Cybersecurity.</dd>
+              </div>
+              <div>
+                <dt>What I work on</dt>
+                <dd>Geospatial data and telemetry as a Data Science Intern at Sala Enterprises.</dd>
+              </div>
+              <div>
+                <dt>What I’ve helped build</dt>
+                <dd>GeoSpine for georeferencing historical maps and Visora for enterprise digital signage.</dd>
+              </div>
+            </dl>
+            <a className="text-link about-record-return" href="/#about">
+              <span aria-hidden="true">←</span> Back to About on the home page
+            </a>
+          </section>
+        )}
         <div className="skill-grid">
           {skills.map((skill) => (
             <div

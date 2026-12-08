@@ -173,6 +173,19 @@ test('Home section anchors, lifecycle badges, and optional resume are readable w
   }
 })
 
+test('The embedded About links to a focusable standalone personal record without JavaScript', async () => {
+  const home = await readFile(new URL('dist/index.html', root), 'utf8')
+  const about = await readFile(new URL('dist/about/index.html', root), 'utf8')
+  const homeAbout = home.match(/<section\b[^>]*\bid="about"[^>]*>[\s\S]*?<\/section>/)?.[0] ?? ''
+  assert.match(homeAbout, /<a\b(?=[^>]*\bhref="\/about\/#personal-record")(?=[^>]*\bdata-black-hole-entry(?:="[^"]*")?(?=\s|>))[^>]*>Read my personal record/)
+  assert.doesNotMatch(home, /\bid="personal-record"/)
+  assert.equal([...about.matchAll(/\bid="personal-record"/g)].length, 1)
+  const record = about.match(/<section\b(?=[^>]*\bid="personal-record")(?=[^>]*\btabindex="-1")(?=[^>]*\baria-labelledby="personal-record-title")[^>]*>[\s\S]*?<\/section>/i)?.[0] ?? ''
+  assert.match(record, /<h2\b[^>]*\bid="personal-record-title"[^>]*>Personal record<\/h2>/)
+  assert.match(record, /Uthsara Dahanaike/)
+  assert.match(record, /<a\b[^>]*\bhref="\/#about"/)
+})
+
 test('Direct visits preload reachable static page dependencies only, with bounded JavaScript cost', async () => {
   const manifest = JSON.parse(
     await readFile(new URL('dist/.vite/manifest.json', root), 'utf8'),

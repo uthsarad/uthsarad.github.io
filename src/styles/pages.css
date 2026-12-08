@@ -642,3 +642,77 @@ details summary {
     display: none;
   }
 }
+
+/* About personal record */
+.about-record-entry {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 18px;
+}
+
+.about-record {
+  margin-block: clamp(28px, 5vw, 64px) 0;
+  padding: clamp(20px, 4vw, 44px);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.about-record:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+
+.about-record h2 {
+  margin-top: 8px;
+  font-size: clamp(28px, 4vw, 48px);
+}
+
+.about-record-name,
+.about-record dd {
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.about-record-name {
+  margin-top: 10px;
+}
+
+.about-record dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 28px;
+  margin: 24px 0 12px;
+}
+
+.about-record dl > div {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.about-record dt {
+  font-weight: 600;
+}
+
+.about-record dd {
+  margin: 6px 0 0;
+}
+
+.about-record-return {
+  min-height: 44px;
+}
+
+.page-about .skill-grid {
+  padding: clamp(20px, 4vw, 38px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+@media (max-width: 759px) {
+  .about-record dl {
+    grid-template-columns: 1fr;
+  }
+}

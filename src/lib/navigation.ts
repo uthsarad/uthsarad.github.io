@@ -13,6 +13,11 @@ function focusDestination(hash: string) {
   target?.focus({ preventScroll: true })
 }
 
+function allowsMotion(enabled: boolean) {
+  return enabled && document.documentElement.dataset.motion !== 'off' &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
 // Real hrefs and generated HTML remain the fallback. Only ordinary local page
 // clicks are enhanced, keeping the physical canvas and React runtime alive.
 export function usePageNavigation(initialPath: string, motionEnabled: boolean) {
@@ -25,8 +30,6 @@ export function usePageNavigation(initialPath: string, motionEnabled: boolean) {
   const request = useRef(0)
   const controller = useRef<AbortController>()
   const uncommittedPush = useRef(false)
-  const renderedPage = useRef(location.page)
-  renderedPage.current = location.page
   const motion = useRef(motionEnabled)
   motion.current = motionEnabled
 
@@ -34,6 +37,7 @@ export function usePageNavigation(initialPath: string, motionEnabled: boolean) {
     page: PageId | undefined,
     destination: { key: string; y: number; hash: string; restoreOffset?: boolean },
     url?: URL,
+    dive = false,
   ) => {
     const id = ++request.current
     controller.current?.abort()
@@ -65,28 +69,20 @@ export function usePageNavigation(initialPath: string, motionEnabled: boolean) {
     try {
       if (page) await loadPage(page)
       if (id !== request.current) return
-      const animate = motion.current && !document.hidden &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches &&
-        document.documentElement.dataset.motion !== 'off' &&
-        page !== renderedPage.current // Hash-only history steps stay instant.
+      const animate = !document.hidden && allowsMotion(motion.current) &&
+        page !== location.page // Hash-only history steps stay instant.
       if (animate) {
         // Keep the choreography outside the critical initial-page bundle.
         const { playSpaceTrip } = await import('./space-trip')
         if (id !== request.current) return
-        await playSpaceTrip(commit, abort.signal)
+        await playSpaceTrip(commit, abort.signal, dive)
       } else commit()
     } catch {
       // Animation is progressive enhancement, never a navigation dependency.
-      if (id === request.current) {
-        if (committed) focusDestination(destination.hash)
-        // The URL is already current, so a reload shows the right document.
-        else window.location.reload()
-      }
+      // The URL is already current, so a reload shows the right document.
+      if (id === request.current && !committed) window.location.reload()
     } finally {
-      if (id === request.current) {
-        setPending(false)
-        if (committed) focusDestination(destination.hash)
-      }
+      if (id === request.current) setPending(false)
     }
   }
   // The history listener uses the current transition closure without being
@@ -159,7 +155,7 @@ export function usePageNavigation(initialPath: string, motionEnabled: boolean) {
     const url = new URL(anchor.href)
     const page = getPage(url.pathname)
     if (url.origin !== window.location.origin || !page || url.search) return
-    if (getPage(window.location.pathname) === page && page === renderedPage.current) {
+    if (getPage(window.location.pathname) === page && page === location.page) {
       const target = hashTarget(url.hash)
       if (!target) return // Unknown anchors retain native behavior.
       event.preventDefault()
@@ -175,14 +171,13 @@ export function usePageNavigation(initialPath: string, motionEnabled: boolean) {
       target.focus({ preventScroll: true })
       // Keep one page and one canvas. No ingest/emerge trip between subsections.
       target.scrollIntoView({
-        behavior: motion.current && document.documentElement.dataset.motion !== 'off' &&
-          !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
+        behavior: allowsMotion(motion.current) ? 'smooth' : 'instant',
         block: 'start',
       })
       return
     }
     event.preventDefault()
-    await changePage(page, { key: crypto.randomUUID(), y: 0, hash: url.hash }, url)
+    await changePage(page, { key: crypto.randomUUID(), y: 0, hash: url.hash }, url, anchor.hasAttribute('data-black-hole-entry'))
   }
 
   return { page: location.page, pending, navigate }
