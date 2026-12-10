@@ -221,7 +221,7 @@ html[data-motion='off'] .black-hole__visual { transform: none !important; transi
 .evidence-section h2, .evidence-about h2 { max-width: 15ch; }
 .study-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 36px; }
 .study-cards article { overflow: hidden; background: var(--surface-raised); border: 1px solid var(--line-strong); border-radius: 8px; }
-.study-cards img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #111; }
+.study-cards img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain; background: #10161d; }
 .study-cards article > div { padding: 22px; }
 .study-cards h3 { margin: 10px 0; font-size: 25px; letter-spacing: -0.035em; }
 .study-cards p:not(.eyebrow), .role-list p, .evidence-about .body-copy { color: var(--muted); line-height: 1.65; }

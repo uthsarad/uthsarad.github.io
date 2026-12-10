@@ -121,3 +121,19 @@ html[data-motion='off'] .black-hole {
 }
 .ambient-motion-control::before { content: '○ '; }
 .ambient-motion-control[aria-pressed='true']::before { content: '● '; }
+
+/* Reading protection: keep copy legible wherever the bright disc passes behind it. */
+.ambient-background::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, #070809c4 0%, #070809b8 55%, #07080973 80%, #07080940 100%);
+}
+@media (max-width: 759px) {
+  .ambient-background::after { background: #070809bf; }
+}
+main :is(h1, h2, .section-index, .eyebrow, .page-description, .contact-description, .email-link, .social-links a, .body-copy, .hero-description) {
+  text-shadow: 0 0 1px #070809, 0 0 10px #070809cc, 0 0 24px #07080999;
+}
