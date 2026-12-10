@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, access } from 'node:fs/promises'
+import { readFile, access, readdir } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { loadContentContract, assertLifecycleBadges, assertResumeFilename } from './content-contract.mjs'
 
@@ -231,6 +231,19 @@ test('Direct visits preload reachable static page dependencies only, with bounde
     assert.ok(
       gzipBytes < budget,
       href + ` initial page JavaScript exceeded ${budget / 1000} kB gzip (${gzipBytes} bytes)`,
+    )
+  }
+})
+
+test('Public SVGs do not contain XML-invalid control characters', async () => {
+  const entries = await readdir(new URL('public/', root), { recursive: true })
+  const svgs = entries.filter((entry) => entry.endsWith('.svg'))
+  assert.ok(svgs.length > 0, 'Expected SVG assets under public/')
+  for (const path of svgs) {
+    const text = await readFile(new URL('public/' + path.replace(/\\/g, '/'), root), 'utf8')
+    assert.ok(
+      !/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(text),
+      path + ' contains an XML-invalid control character',
     )
   }
 })
