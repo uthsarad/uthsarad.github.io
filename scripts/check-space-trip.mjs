@@ -556,7 +556,7 @@ try {
 
     await test('missing-assets', () => withPage('missing-assets', { missingAssets: true }, async (page, diagnostics) => {
       await Promise.all([
-        page.waitForEvent('requestfailed', { predicate: (request) = URL(request.url()).pathname.endsWith('.dat'), timeout }),
+        page.waitForEvent('requestfailed', { predicate: (request) => new URL(request.url()).pathname.endsWith('.dat'), timeout }),
         visit(page, 'home', { renderer: false }),
       ])
       await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.black-hole__fallback')).opacity) > 0.9, null, { timeout })
